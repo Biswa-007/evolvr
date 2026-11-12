@@ -37,7 +37,7 @@ export default function StudyPage() {
         <button
           type="button"
           onClick={() => setEditorOpen(true)}
-          className="min-h-[44px] flex items-center gap-1.5 text-sm font-medium px-4 py-2 rounded-lg bg-rpg-gold/12 text-[var(--rpg-gold-light)] border border-rpg-gold/55 hover:bg-rpg-gold/20 transition-colors cursor-pointer"
+          className="rpg-btn-gold min-h-[44px] flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-md border bg-rpg-gold text-[var(--rpg-bg-deep)] hover:opacity-95 active:translate-y-px transition-all cursor-pointer"
         >
           <Plus size={15} />
           Log a session

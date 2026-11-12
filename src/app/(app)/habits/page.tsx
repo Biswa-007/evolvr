@@ -6,6 +6,7 @@ import { ArrowLeft, Flame, Plus, Repeat, Trophy } from "lucide-react";
 import { useEvolvrStore } from "@/lib/store";
 import { HabitCard } from "@/components/habits/HabitCard";
 import { TaskEditor } from "@/components/dashboard/TaskEditor";
+import { PixelIcon } from "@/components/ui/PixelIcon";
 
 export default function HabitsPage() {
   const tasks = useEvolvrStore((s) => s.tasks);
@@ -27,20 +28,27 @@ export default function HabitsPage() {
             <ArrowLeft size={13} aria-hidden="true" />
             Quest board
           </Link>
-          <h1 className="rpg-title text-2xl font-bold text-[var(--rpg-text)] sm:text-3xl">
-            Daily Habits
-          </h1>
-          <p className="mt-1 text-xs text-[var(--rpg-dim)]">
-            {habits.length > 0
-              ? `${completedToday}/${habits.length} habits completed today`
-              : "Recurring daily actions that build your streak."}
-          </p>
+          <div className="flex items-center gap-3">
+            <span className="rpg-inset-well flex h-11 w-11 shrink-0 items-center justify-center border-[var(--rpg-gold)]/40">
+              <PixelIcon name="quest-scroll" size={24} />
+            </span>
+            <div>
+              <h1 className="rpg-title text-2xl font-bold text-[var(--rpg-text)] sm:text-3xl">
+                Daily Habits
+              </h1>
+              <p className="mt-0.5 text-xs text-[var(--rpg-dim)]">
+                {habits.length > 0
+                  ? `${completedToday}/${habits.length} habits cleared today`
+                  : "Recurring daily actions that build your streak."}
+              </p>
+            </div>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => setEditorOpen(true)}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--rpg-gold)]/50 bg-[var(--rpg-gold)] px-4 py-2 text-xs font-bold text-[var(--rpg-bg-deep)] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]"
+          className="rpg-btn-gold inline-flex min-h-[44px] items-center gap-1.5 rounded-md border bg-[var(--rpg-gold)] px-4 py-2 text-xs font-bold text-[var(--rpg-bg-deep)] transition-all hover:opacity-95 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]"
         >
           <Plus size={15} aria-hidden="true" />
           New habit
@@ -49,23 +57,29 @@ export default function HabitsPage() {
 
       {/* Streak summary panel */}
       <section className="rpg-panel grid grid-cols-2 gap-3 p-4 sm:gap-4 sm:p-5">
-        <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3.5">
+        <div className="rpg-inset-well p-3.5">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--rpg-muted)]">
             <Flame size={14} className="text-[var(--rpg-gold)]" aria-hidden="true" />
             <span>Current action streak</span>
           </div>
-          <p className="font-mono-tabular mt-1.5 text-2xl font-bold text-[var(--rpg-gold)]">
-            {currentStreak}d
+          <p className="mt-1.5 flex items-baseline gap-1">
+            <span className="font-pixel text-2xl text-[var(--rpg-gold)]">{currentStreak}</span>
+            <span className="text-xs font-medium text-[var(--rpg-muted)]">
+              {currentStreak === 1 ? "day" : "days"}
+            </span>
           </p>
         </div>
 
-        <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3.5">
+        <div className="rpg-inset-well p-3.5">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--rpg-muted)]">
             <Trophy size={14} className="text-[var(--rpg-text)]" aria-hidden="true" />
             <span>Longest action streak</span>
           </div>
-          <p className="font-mono-tabular mt-1.5 text-2xl font-bold text-[var(--rpg-text)]">
-            {longestStreak}d
+          <p className="mt-1.5 flex items-baseline gap-1">
+            <span className="font-pixel text-2xl text-[var(--rpg-text)]">{longestStreak}</span>
+            <span className="text-xs font-medium text-[var(--rpg-muted)]">
+              {longestStreak === 1 ? "day" : "days"}
+            </span>
           </p>
         </div>
       </section>

@@ -230,7 +230,7 @@ export default function AnalyticsPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+            <div className="rpg-inset-well p-3">
               <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                 Presence streak
               </p>
@@ -240,7 +240,7 @@ export default function AnalyticsPage() {
               <p className="mt-1 text-[10px] text-[var(--rpg-muted)]">Days logged in</p>
             </div>
 
-            <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+            <div className="rpg-inset-well p-3">
               <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                 Action streak
               </p>
@@ -252,7 +252,7 @@ export default function AnalyticsPage() {
               </p>
             </div>
 
-            <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+            <div className="rpg-inset-well p-3">
               <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                 Longest presence
               </p>
@@ -261,7 +261,7 @@ export default function AnalyticsPage() {
               </p>
             </div>
 
-            <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+            <div className="rpg-inset-well p-3">
               <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                 Longest action
               </p>
@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+          <div className="rpg-inset-well mt-3 flex items-center justify-between gap-3 p-3">
             <div>
               <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                 Active days · last 30 days
@@ -292,7 +292,7 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          <div className="mt-3 flex items-start gap-2 rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]/70 p-3">
+          <div className="rpg-inset-well mt-3 flex items-start gap-2 p-3 opacity-90">
             <Info size={14} className="mt-0.5 shrink-0 text-[var(--rpg-muted)]" />
             <p className="text-[11px] leading-relaxed text-[var(--rpg-muted)]">
               Presence streaks count one authenticated visit per calendar day. Action streaks count

@@ -10,7 +10,6 @@ import {
   Dumbbell,
   ListChecks,
   Plus,
-  ScrollText,
   Sparkles,
   Swords,
   Target,
@@ -82,8 +81,8 @@ export default function DashboardPage() {
         <section className="rpg-panel flex flex-col p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--rpg-gold)]/35 bg-[var(--rpg-gold)]/10 text-[var(--rpg-gold)]">
-                <ScrollText size={18} aria-hidden="true" />
+              <span className="rpg-inset-well flex h-10 w-10 items-center justify-center border-[var(--rpg-gold)]/40">
+                <PixelIcon name="quest-scroll" size={22} />
               </span>
               <div>
                 <h2 className="font-display text-base font-bold text-[var(--rpg-text)]">
@@ -102,7 +101,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setEditorOpen(true)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--rpg-gold)]/45 bg-[var(--rpg-gold)]/12 px-3 py-2 text-xs font-bold text-[var(--rpg-gold)] transition-colors hover:bg-[var(--rpg-gold)]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]"
+                className="rpg-btn-gold inline-flex min-h-[40px] items-center gap-1.5 rounded-md border bg-[var(--rpg-gold)] px-3 py-2 text-xs font-bold text-[var(--rpg-bg-deep)] transition-all hover:opacity-95 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]"
               >
                 <Plus size={14} aria-hidden="true" />
                 New quest
@@ -110,11 +109,12 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="mb-4 h-2 overflow-hidden rounded-sm border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]">
+          <div className="rpg-inset-well relative mb-4 h-2.5 overflow-hidden p-[1px]">
             <div
-              className="h-full bg-gradient-to-r from-[var(--rpg-copper)] to-[var(--rpg-gold)] transition-all"
+              className="h-full rounded-[2px] bg-gradient-to-r from-[var(--rpg-copper)] via-[var(--rpg-gold)] to-[var(--rpg-gold-light)] transition-all"
               style={{ width: `${tasks.length ? (completedCount / tasks.length) * 100 : 0}%` }}
             />
+            <span aria-hidden="true" className="rpg-meter-notches pointer-events-none absolute inset-0" />
           </div>
 
           <div className="flex flex-1 flex-col gap-2.5">
@@ -171,13 +171,13 @@ export default function DashboardPage() {
               </span>
             </div>
 
-            <div className="flex flex-col gap-3.5">
+            <div className="flex flex-col gap-2.5">
               {STAT_ORDER.map((statType) => (
                 <StatBar key={statType} statType={statType} xp={stats[statType].xp} />
               ))}
             </div>
 
-            <div className="mt-4 rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]/70 p-3">
+            <div className="rpg-inset-well mt-3.5 p-2.5">
               <BuildRadar stats={stats} compact />
             </div>
 

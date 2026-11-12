@@ -11,11 +11,9 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
-  Menu,
   ScrollText,
   Swords,
   UserCircle2,
-  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEvolvrStore } from "@/lib/store";
@@ -142,7 +140,7 @@ export function Sidebar() {
           aria-label="Evolvr home"
         >
           <Swords size={20} />
-          <span className="font-display text-base font-bold tracking-[0.14em] uppercase text-[var(--rpg-gold)]">
+          <span className="font-pixel text-xl leading-none tracking-[0.08em] uppercase text-[var(--rpg-gold)]">
             EVOLVR
           </span>
         </Link>
@@ -272,7 +270,7 @@ export function Sidebar() {
             className="flex items-center gap-1.5 rounded-full border border-[var(--rpg-gold)]/35 bg-[var(--rpg-gold)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--rpg-gold)]"
             title={`Level ${characterLevel} · ${rank}`}
           >
-            <span className="font-mono-tabular">Lv {characterLevel}</span>
+            <span className="font-pixel text-[11px] leading-none">LV {characterLevel}</span>
             <span aria-hidden="true" className="opacity-50">
               ·
             </span>
@@ -341,64 +339,59 @@ export function Sidebar() {
             <LogOut size={16} />
           </button>
 
-          {/* Mobile Quick Menu (ensures /study, /habits, /update-password, sign-out are 1-tap reachable) */}
+          {/* Mobile Account Menu (Bottom MobileNav handles primary routes & Activities switcher) */}
           <div ref={mobileMenuRef} className="relative md:hidden">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-haspopup="menu"
-              aria-label="Open quick menu"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-[var(--rpg-text)] transition-colors hover:bg-white/[0.04] hover:text-[var(--rpg-gold)]"
+              aria-label="Account menu"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-md px-2 text-[var(--rpg-text)] transition-colors hover:bg-white/[0.04] hover:text-[var(--rpg-gold)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]"
             >
-              {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
+              <UserCircle2 size={19} />
+              <ChevronDown
+                size={13}
+                className={cn("transition-transform", mobileMenuOpen && "rotate-180")}
+              />
             </button>
 
             {mobileMenuOpen && (
               <div
                 role="menu"
-                aria-label="Quick navigation and account"
-                className="absolute top-full right-0 z-50 mt-1.5 min-w-[200px] rounded-lg border border-[var(--rpg-border)] bg-[var(--rpg-panel)] p-1.5 shadow-xl"
+                aria-label="Account and security"
+                className="rpg-panel absolute top-full right-0 z-50 mt-1.5 min-w-[200px] p-1.5 shadow-xl"
               >
                 <div className="border-b border-[var(--rpg-border-muted)] px-3 py-2">
                   <p className="truncate text-xs font-semibold text-[var(--rpg-text)]">{displayName}</p>
                   <p className="text-[11px] text-[var(--rpg-muted)]">
-                    Lv {characterLevel} · {rank}
+                    LV {characterLevel} · {rank}
                   </p>
                 </div>
                 <Link
-                  href="/gym"
+                  href="/profile"
                   role="menuitem"
                   onClick={closeAllMenus}
                   className={cn(
                     "mt-1 flex min-h-[44px] items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors",
-                    isExactOrChild(pathname, "/gym")
+                    isExactOrChild(pathname, "/profile")
                       ? "bg-[var(--rpg-gold)]/12 text-[var(--rpg-gold)]"
                       : "text-[var(--rpg-text)] hover:bg-white/[0.04]"
                   )}
                 >
-                  <Dumbbell size={16} />
-                  <span>Gym</span>
-                </Link>
-                <Link
-                  href="/study"
-                  role="menuitem"
-                  onClick={closeAllMenus}
-                  className={cn(
-                    "flex min-h-[44px] items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors",
-                    isExactOrChild(pathname, "/study")
-                      ? "bg-[var(--rpg-gold)]/12 text-[var(--rpg-gold)]"
-                      : "text-[var(--rpg-text)] hover:bg-white/[0.04]"
-                  )}
-                >
-                  <BookOpen size={16} />
-                  <span>Study</span>
+                  <UserCircle2 size={16} />
+                  <span>Character</span>
                 </Link>
                 <Link
                   href="/update-password"
                   role="menuitem"
                   onClick={closeAllMenus}
-                  className="flex min-h-[44px] items-center gap-2.5 rounded-md px-3 text-sm font-medium text-[var(--rpg-text)] transition-colors hover:bg-white/[0.04]"
+                  className={cn(
+                    "flex min-h-[44px] items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors",
+                    isExactOrChild(pathname, "/update-password")
+                      ? "bg-[var(--rpg-gold)]/12 text-[var(--rpg-gold)]"
+                      : "text-[var(--rpg-text)] hover:bg-white/[0.04]"
+                  )}
                 >
                   <KeyRound size={16} />
                   <span>Security</span>

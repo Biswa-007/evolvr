@@ -145,50 +145,56 @@ export default function ProfilePage() {
       </div>
 
       {/* Character Banner & Starter Avatar Selector */}
-      <section className="rpg-panel rpg-gold-border grid gap-5 p-4 sm:grid-cols-[190px_minmax(0,1fr)] sm:p-6">
-        <div className="relative flex min-h-[225px] items-end justify-center overflow-hidden rounded-xl border border-[var(--rpg-gold)]/35 bg-[var(--rpg-inset)]">
+      <section className="rpg-panel rpg-gold-border grid grid-cols-[100px_minmax(0,1fr)] gap-4 p-4 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-6 sm:p-6">
+        <div
+          className="relative flex h-[132px] items-end justify-center overflow-hidden rounded-md border bg-[var(--rpg-inset)] sm:h-auto sm:min-h-[225px]"
+          style={{
+            borderColor: `color-mix(in srgb, ${rankColor} 55%, var(--rpg-gold))`,
+            boxShadow: `inset 0 0 26px color-mix(in srgb, ${rankColor} 16%, transparent)`,
+          }}
+        >
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(240,184,77,0.2),transparent_62%)]"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(240,184,77,0.22),transparent_62%)]"
           />
           <Image
             src={`/characters/adventurer-${avatar}.svg`}
             alt={`${displayName}'s pixel adventurer`}
-            width={150}
-            height={225}
+            width={144}
+            height={192}
             priority
             unoptimized
             className="pixel-crisp relative z-10 h-[92%] w-auto object-contain"
           />
-          <span className="absolute bottom-2 left-2 z-20 rounded border border-[var(--rpg-gold)]/40 bg-[var(--rpg-bg-deep)]/90 px-2 py-1 font-pixel text-[10px] text-[var(--rpg-gold)]">
+          <span className="font-pixel absolute bottom-1.5 left-1.5 z-20 rounded border border-[var(--rpg-gold)]/50 bg-[var(--rpg-bg-deep)]/95 px-1.5 py-0.5 text-[11px] leading-none text-[var(--rpg-gold)] sm:bottom-2 sm:left-2 sm:px-2 sm:py-1">
             LV {characterLevel}
           </span>
         </div>
 
         <div className="flex min-w-0 flex-col justify-center">
-          <div className="mb-2 flex items-center gap-2">
+          <div className="mb-1 flex items-center gap-2 sm:mb-2">
             <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-[var(--rpg-gold)]">
               Active character
             </span>
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--status-success)]" />
           </div>
-          <h2 className="rpg-title truncate text-2xl font-bold text-[var(--rpg-text)] sm:text-3xl">
+          <h2 className="rpg-title truncate text-xl font-bold text-[var(--rpg-text)] sm:text-3xl">
             {displayName}
           </h2>
-          <p className="mt-1 text-sm font-medium" style={{ color: rankColor }}>
+          <p className="mt-0.5 text-xs font-medium sm:mt-1 sm:text-sm" style={{ color: rankColor }}>
             {rank} · Level {characterLevel}
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-[10px] font-semibold tracking-wider uppercase text-[var(--rpg-muted)]">
-              Choose avatar
+          <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
+            <span className="w-full text-[10px] font-semibold tracking-wider uppercase text-[var(--rpg-muted)] sm:mr-1 sm:w-auto">
+              Avatar
             </span>
             <button
               type="button"
               onClick={() => setAvatar("male")}
               aria-pressed={avatar === "male"}
               className={cn(
-                "min-h-[44px] rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]",
+                "min-h-[40px] rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] sm:min-h-[44px] sm:px-3.5 sm:py-2",
                 avatar === "male"
                   ? "border-[var(--rpg-gold)]/60 bg-[var(--rpg-gold)]/12 text-[var(--rpg-gold)]"
                   : "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] text-[var(--rpg-muted)] hover:border-[var(--rpg-border)] hover:text-[var(--rpg-text)]",
@@ -201,7 +207,7 @@ export default function ProfilePage() {
               onClick={() => setAvatar("female")}
               aria-pressed={avatar === "female"}
               className={cn(
-                "min-h-[44px] rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]",
+                "min-h-[40px] rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] sm:min-h-[44px] sm:px-3.5 sm:py-2",
                 avatar === "female"
                   ? "border-[var(--rpg-gold)]/60 bg-[var(--rpg-gold)]/12 text-[var(--rpg-gold)]"
                   : "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] text-[var(--rpg-muted)] hover:border-[var(--rpg-border)] hover:text-[var(--rpg-text)]",
@@ -211,24 +217,64 @@ export default function ProfilePage() {
             </button>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:max-w-[440px]">
-            <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+          <div className="mt-4 hidden grid-cols-2 gap-3 sm:mt-5 sm:grid sm:max-w-[440px]">
+            <div className="rpg-inset-well p-3">
               <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                 Action streak
               </p>
-              <p className="mt-1 flex items-center gap-2 font-pixel text-2xl text-[var(--rpg-gold)]">
-                <Flame size={18} />
-                {currentStreak} {currentStreak === 1 ? "day" : "days"}
+              <p className="mt-1 flex items-baseline gap-1.5">
+                <Flame size={16} className="self-center text-[var(--rpg-gold)]" />
+                <span className="font-pixel text-2xl leading-none text-[var(--rpg-gold)]">
+                  {currentStreak}
+                </span>
+                <span className="text-xs font-medium text-[var(--rpg-muted)]">
+                  {currentStreak === 1 ? "day" : "days"}
+                </span>
               </p>
             </div>
-            <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+            <div className="rpg-inset-well p-3">
               <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                 Best streak
               </p>
-              <p className="mt-1 font-pixel text-2xl text-[var(--rpg-text)]">
-                {longestStreak} {longestStreak === 1 ? "day" : "days"}
+              <p className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-pixel text-2xl leading-none text-[var(--rpg-text)]">
+                  {longestStreak}
+                </span>
+                <span className="text-xs font-medium text-[var(--rpg-muted)]">
+                  {longestStreak === 1 ? "day" : "days"}
+                </span>
               </p>
             </div>
+          </div>
+        </div>
+
+        <div className="col-span-2 grid grid-cols-2 gap-2.5 sm:hidden">
+          <div className="rpg-inset-well p-3">
+            <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
+              Action streak
+            </p>
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <Flame size={15} className="self-center text-[var(--rpg-gold)]" />
+              <span className="font-pixel text-xl leading-none text-[var(--rpg-gold)]">
+                {currentStreak}
+              </span>
+              <span className="text-xs font-medium text-[var(--rpg-muted)]">
+                {currentStreak === 1 ? "day" : "days"}
+              </span>
+            </p>
+          </div>
+          <div className="rpg-inset-well p-3">
+            <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
+              Best streak
+            </p>
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <span className="font-pixel text-xl leading-none text-[var(--rpg-text)]">
+                {longestStreak}
+              </span>
+              <span className="text-xs font-medium text-[var(--rpg-muted)]">
+                {longestStreak === 1 ? "day" : "days"}
+              </span>
+            </p>
           </div>
         </div>
       </section>
@@ -343,22 +389,26 @@ export default function ProfilePage() {
               </span>
               <span className="font-mono-tabular">{selectedProgressPct}%</span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-sm border border-[var(--rpg-border-muted)] bg-[var(--rpg-bg-deep)]">
+            <div className="rpg-inset-well relative h-2.5 overflow-hidden p-[1px]">
               <div
-                className="h-full rounded-sm transition-all"
+                className="h-full rounded-[2px] transition-all"
                 style={{
                   width: `${selectedProgressPct}%`,
                   background: STAT_COLORS[selectedStat],
                 }}
               />
+              <span
+                aria-hidden="true"
+                className="rpg-meter-notches pointer-events-none absolute inset-0"
+              />
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+              <div className="rpg-inset-well p-3">
                 <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                   XP · Last 30 days
                 </p>
-                <p className="mt-1 font-pixel text-xl text-[var(--status-success)]">
+                <p className="font-mono-tabular mt-1 text-xl font-bold text-[var(--status-success)]">
                   {historyUnavailable
                     ? "—"
                     : recentXp === null
@@ -366,11 +416,11 @@ export default function ProfilePage() {
                       : `+${selectedRecentXp.toLocaleString()}`}
                 </p>
               </div>
-              <div className="rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-3">
+              <div className="rpg-inset-well p-3">
                 <p className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
                   Level change
                 </p>
-                <p className="mt-1 font-pixel text-xl text-[var(--rpg-text)]">
+                <p className="font-mono-tabular mt-1 text-xl font-bold text-[var(--rpg-text)]">
                   {selectedLevelDelta === null
                     ? "—"
                     : `${selectedLevelDelta >= 0 ? "+" : ""}${selectedLevelDelta}`}

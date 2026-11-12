@@ -12,17 +12,22 @@ export function StatBar({ statType, xp }: { statType: StatType; xp: number }) {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs font-semibold text-[var(--rpg-text)]">
           <PixelIcon name={STAT_PIXEL_ICON[statType]} size={18} />
           {STAT_LABELS[statType]}
         </span>
-        <span className="font-mono-tabular text-[11px] font-semibold text-[var(--rpg-muted)]">
-          LV {level}
-        </span>
+        <div className="flex items-baseline gap-2.5">
+          <span className="font-mono-tabular text-[11px] text-[var(--rpg-muted)]">
+            {xpIntoLevel} / {xpForNextLevel} XP
+          </span>
+          <span className="font-pixel rounded border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rpg-text)]">
+            LV {level}
+          </span>
+        </div>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-sm border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-[1px]">
+      <div className="rpg-inset-well relative h-2.5 overflow-hidden p-[1px]">
         <motion.div
           className="h-full rounded-[2px]"
           style={{
@@ -35,10 +40,8 @@ export function StatBar({ statType, xp }: { statType: StatType; xp: number }) {
             prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1] }
           }
         />
+        <span aria-hidden="true" className="rpg-meter-notches pointer-events-none absolute inset-0" />
       </div>
-      <p className="font-mono-tabular text-right text-[10px] text-[var(--rpg-dim)]">
-        {xpIntoLevel} / {xpForNextLevel} XP
-      </p>
     </div>
   );
 }

@@ -73,15 +73,30 @@ export function HabitCard({ task }: { task: Task }) {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <p
+            <div className="flex min-w-0 items-center gap-2">
+              <p
+                className={cn(
+                  "text-sm font-semibold truncate",
+                  task.completedToday ? "text-rpg-muted" : "text-rpg-text"
+                )}
+              >
+                {task.title}
+              </p>
+              {task.completedToday && (
+                <span className="hidden shrink-0 rounded border border-status-success/40 bg-status-success/12 px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase text-status-success sm:inline-block">
+                  Cleared
+                </span>
+              )}
+            </div>
+            <span
               className={cn(
-                "text-sm font-medium truncate",
-                task.completedToday ? "text-rpg-muted line-through" : "text-rpg-text"
+                "font-mono-tabular inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-semibold shrink-0",
+                task.completedToday
+                  ? "border-status-success/35 bg-status-success/10 text-status-success"
+                  : "border-rpg-gold/35 bg-rpg-gold/12 text-rpg-gold"
               )}
             >
-              {task.title}
-            </p>
-            <span className="font-mono-tabular text-xs font-medium text-rpg-gold shrink-0">
+              <PixelIcon name="xp-star" size={12} />
               +{task.xpReward} XP
             </span>
           </div>
@@ -91,21 +106,23 @@ export function HabitCard({ task }: { task: Task }) {
               <PixelIcon name={STAT_PIXEL_ICON[task.statType]} size={14} />
               {STAT_LABELS[task.statType]}
             </span>
-            <span className="font-mono-tabular text-xs text-rpg-muted">
+            <span className="font-mono-tabular inline-flex items-center gap-1 text-xs text-rpg-muted">
+              <Flame size={12} className="text-rpg-gold" aria-hidden="true" />
               Streak: {task.streak ?? 0}d
             </span>
             {task.successRate !== undefined && (
               <span className="font-mono-tabular text-xs text-rpg-dim">
-                {task.successRate}% success
+                {task.successRate}% 30d rate
               </span>
             )}
           </div>
 
-          <div className="h-1.5 rounded-sm bg-[var(--rpg-inset)] border border-[var(--rpg-border-muted)] overflow-hidden mt-2 max-w-[180px]">
+          <div className="rpg-inset-well relative h-2 overflow-hidden mt-2 max-w-[220px]">
             <div
               className="h-full transition-all"
               style={{ width: `${Math.min(100, Math.max(0, task.successRate ?? 0))}%`, background: color }}
             />
+            <span aria-hidden="true" className="rpg-meter-notches pointer-events-none absolute inset-0" />
           </div>
         </div>
       </div>

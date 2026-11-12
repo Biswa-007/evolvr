@@ -78,6 +78,7 @@ export function JourneyHeatmap({
 
   const onPresenceMetricsRef = useRef(onPresenceMetrics);
   const onDaysLoadedRef = useRef(onDaysLoaded);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onPresenceMetricsRef.current = onPresenceMetrics;
@@ -153,6 +154,52 @@ export function JourneyHeatmap({
   const calendar = useMemo(() => buildCalendarModel(year), [year]);
   const gridWidth = calendar.weekCount * TILE + (calendar.weekCount - 1) * GAP;
 
+  const scrollToDate = (explicitDate?: string) => {
+    const container = scrollContainerRef.current;
+    if (!container || container.scrollWidth <= container.clientWidth) return;
+    const candidate = explicitDate ?? selectedDate;
+    const targetDate = candidate.startsWith(`${year}-`)
+      ? candidate
+      : calendar.cells.findLast((c) => c.inYear)?.date;
+    if (!targetDate) return;
+    const cellIdx = calendar.cells.findIndex((c) => c.date === targetDate);
+    if (cellIdx < 0) return;
+    const weekCol = Math.floor(cellIdx / 7);
+    const colX = weekCol * (TILE + GAP);
+    container.scrollLeft = Math.max(0, colX - container.clientWidth * 0.65);
+  };
+
+  useEffect(() => {
+    if (loading) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const alignScroll = () => {
+      if (container.scrollWidth <= container.clientWidth) return;
+      const targetDate = year === currentYear ? todayLocalDateKey() : undefined;
+      const cellIdx = targetDate
+        ? calendar.cells.findIndex((c) => c.date === targetDate)
+        : calendar.cells.length - 1;
+      const weekCol = Math.max(0, Math.floor(Math.max(0, cellIdx) / 7));
+      const colX = weekCol * (TILE + GAP);
+      container.scrollLeft = Math.max(0, colX - container.clientWidth * 0.65);
+    };
+
+    alignScroll();
+
+    if (typeof ResizeObserver === "undefined") return;
+    let wasOverflowing = container.scrollWidth > container.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const isOverflowing = container.scrollWidth > container.clientWidth;
+      if (isOverflowing && !wasOverflowing) {
+        alignScroll();
+      }
+      wasOverflowing = isOverflowing;
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [loading, year, currentYear, calendar]);
+
   return (
     <section className="rpg-panel p-4 sm:p-5">
       {/* Header & Year Stepper */}
@@ -171,27 +218,42 @@ export function JourneyHeatmap({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-1">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setYear((value) => value - 1)}
-            aria-label="Previous year"
-            className="flex h-9 w-9 items-center justify-center rounded-md text-[var(--rpg-muted)] transition-colors hover:bg-white/5 hover:text-[var(--rpg-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]"
+            onClick={() => {
+              const today = todayLocalDateKey();
+              if (year !== currentYear) setYear(currentYear);
+              setSelectedDate(today);
+              requestAnimationFrame(() => scrollToDate(today));
+            }}
+            className="min-h-[40px] rounded-md border border-[var(--rpg-gold)]/35 bg-[var(--rpg-gold)]/10 px-3 py-1.5 text-[11px] font-semibold text-[var(--rpg-gold)] transition-colors hover:bg-[var(--rpg-gold)]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] sm:hidden"
           >
-            <ChevronLeft size={16} />
+            Today
           </button>
-          <span className="min-w-12 text-center font-mono-tabular text-xs font-semibold text-[var(--rpg-text)]">
-            {year}
-          </span>
-          <button
-            type="button"
-            onClick={() => setYear((value) => Math.min(currentYear, value + 1))}
-            aria-label="Next year"
-            disabled={year >= currentYear}
-            className="flex h-9 w-9 items-center justify-center rounded-md text-[var(--rpg-muted)] transition-colors hover:bg-white/5 hover:text-[var(--rpg-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            <ChevronRight size={16} />
-          </button>
+
+          <div className="flex items-center gap-1.5 rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] p-1">
+            <button
+              type="button"
+              onClick={() => setYear((value) => value - 1)}
+              aria-label="Previous year"
+              className="flex h-9 w-9 items-center justify-center rounded-md text-[var(--rpg-muted)] transition-colors hover:bg-white/5 hover:text-[var(--rpg-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="min-w-12 text-center font-mono-tabular text-xs font-semibold text-[var(--rpg-text)]">
+              {year}
+            </span>
+            <button
+              type="button"
+              onClick={() => setYear((value) => Math.min(currentYear, value + 1))}
+              aria-label="Next year"
+              disabled={year >= currentYear}
+              className="flex h-9 w-9 items-center justify-center rounded-md text-[var(--rpg-muted)] transition-colors hover:bg-white/5 hover:text-[var(--rpg-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -255,7 +317,7 @@ export function JourneyHeatmap({
         <p className="py-8 text-center text-xs text-[var(--status-danger)]">{error}</p>
       ) : (
         <>
-          <div className="overflow-x-auto pb-2">
+          <div ref={scrollContainerRef} className="overflow-x-auto pb-2">
             <div className="flex min-w-[780px] gap-3">
               <div className="mt-6 grid h-fit shrink-0 grid-rows-7 gap-[3px] text-[9px] text-[var(--rpg-dim)]">
                 <span>Mon</span>

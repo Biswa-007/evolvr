@@ -62,10 +62,10 @@ export function QuestCard({ task }: { task: Task }) {
   return (
     <div
       className={cn(
-        "group flex flex-col gap-2 rounded-xl border px-3 py-3 transition-colors sm:px-4",
+        "group flex flex-col gap-2 rounded-md border px-3 py-3 transition-colors sm:px-4",
         task.completedToday
-          ? "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]/60 opacity-65"
-          : "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] hover:border-[var(--rpg-gold)]/40 hover:bg-[var(--rpg-panel-raised)]/85"
+          ? "border-[var(--status-success)]/30 bg-[var(--rpg-inset)]/85"
+          : "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] hover:border-[var(--rpg-gold)]/45 hover:bg-[var(--rpg-panel-raised)]/90"
       )}
     >
       <div className="flex items-center gap-3">
@@ -76,10 +76,10 @@ export function QuestCard({ task }: { task: Task }) {
           aria-label={task.completedToday ? `${task.title} completed` : `Complete ${task.title}`}
           disabled={task.completedToday || completing}
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]",
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-md border transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]",
             task.completedToday
-              ? "border-[var(--status-success)]/45 bg-[var(--status-success)]/15 text-[var(--status-success)]"
-              : "border-[var(--rpg-border)] bg-[var(--rpg-bg-deep)] text-[var(--rpg-dim)] hover:border-[var(--rpg-gold)]/60 hover:text-[var(--rpg-gold)] disabled:opacity-60"
+              ? "border-[var(--status-success)]/50 bg-[var(--status-success)]/15 text-[var(--status-success)]"
+              : "border-[var(--rpg-border)] bg-[var(--rpg-bg-deep)] text-[var(--rpg-dim)] hover:border-[var(--rpg-gold)]/70 hover:text-[var(--rpg-gold)] disabled:opacity-60"
           )}
         >
           {task.completedToday ? (
@@ -89,24 +89,31 @@ export function QuestCard({ task }: { task: Task }) {
           ) : (
             <motion.span
               whileTap={prefersReducedMotion ? undefined : { scale: 0.82 }}
-              className="h-3 w-3 rounded-sm"
+              className="h-3 w-3 rounded-[2px]"
               style={{
                 background: color,
-                boxShadow: `0 0 9px color-mix(in srgb, ${color} 35%, transparent)`,
+                boxShadow: `0 0 9px color-mix(in srgb, ${color} 40%, transparent)`,
               }}
             />
           )}
         </button>
 
         <div className="min-w-0 flex-1">
-          <p
-            className={cn(
-              "truncate text-xs font-semibold text-[var(--rpg-text)] sm:text-sm",
-              task.completedToday && "line-through"
+          <div className="flex items-center gap-2">
+            <p
+              className={cn(
+                "truncate text-xs font-semibold sm:text-sm",
+                task.completedToday ? "text-[var(--rpg-muted)]" : "text-[var(--rpg-text)]"
+              )}
+            >
+              {task.title}
+            </p>
+            {task.completedToday && (
+              <span className="hidden shrink-0 rounded border border-[var(--status-success)]/35 bg-[var(--status-success)]/12 px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase text-[var(--status-success)] sm:inline-block">
+                Cleared
+              </span>
             )}
-          >
-            {task.title}
-          </p>
+          </div>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span
               className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase"
@@ -139,7 +146,15 @@ export function QuestCard({ task }: { task: Task }) {
           </div>
         </div>
 
-        <span className="font-mono-tabular shrink-0 rounded-md border border-[var(--rpg-gold)]/25 bg-[var(--rpg-gold)]/10 px-2 py-1 text-[11px] font-semibold text-[var(--rpg-gold)]">
+        <span
+          className={cn(
+            "font-mono-tabular inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold",
+            task.completedToday
+              ? "border-[var(--status-success)]/35 bg-[var(--status-success)]/10 text-[var(--status-success)]"
+              : "border-[var(--rpg-gold)]/35 bg-[var(--rpg-gold)]/12 text-[var(--rpg-gold)]"
+          )}
+        >
+          <PixelIcon name="xp-star" size={12} />
           +{task.xpReward} XP
         </span>
 

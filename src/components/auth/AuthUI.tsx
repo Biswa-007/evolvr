@@ -8,7 +8,7 @@ export const AUTH_INPUT_BASE =
   "w-full min-h-[44px] rounded-md border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] py-2.5 text-sm text-[var(--rpg-text)] placeholder:text-[var(--rpg-dim)] transition-colors focus:border-[var(--rpg-gold)]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rpg-gold)]/30";
 
 export const AUTH_PRIMARY_BTN =
-  "flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-[var(--rpg-gold)] px-4 py-2.5 text-sm font-bold tracking-wide text-[var(--rpg-bg-deep)] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] disabled:cursor-not-allowed disabled:opacity-55";
+  "rpg-btn-gold flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[var(--rpg-copper)] bg-[var(--rpg-gold)] px-4 py-2.5 text-sm font-bold tracking-wide text-[var(--rpg-bg-deep)] transition-all hover:opacity-95 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] disabled:cursor-not-allowed disabled:opacity-55";
 
 export const AUTH_SECONDARY_BTN =
   "flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] px-4 py-2.5 text-sm font-medium text-[var(--rpg-text)] transition-colors hover:border-[var(--rpg-border)] hover:bg-[var(--rpg-panel-raised)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] disabled:cursor-not-allowed disabled:opacity-55";
@@ -56,19 +56,19 @@ export function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-[var(--rpg-bg-deep)] px-4 py-8">
-      <div className="w-full max-w-[410px]">
+    <main className="flex min-h-svh items-center justify-center px-4 py-8">
+      <div className="w-full max-w-[416px]">
         <div className="mb-7 flex flex-col items-center gap-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[var(--rpg-gold)]/40 bg-[var(--rpg-panel)]">
+          <div className="rpg-panel rpg-gold-border flex h-13 w-13 items-center justify-center rounded-md bg-[var(--rpg-panel)]">
             <Swords size={22} className="text-[var(--rpg-gold)]" aria-hidden="true" />
           </div>
-          <h1 className="rpg-title text-2xl font-bold tracking-[0.12em] uppercase text-[var(--rpg-gold)]">
+          <h1 className="font-pixel text-3xl font-bold tracking-[0.14em] uppercase text-[var(--rpg-gold)]">
             EVOLVR
           </h1>
           <p className="text-xs text-[var(--rpg-muted)]">{subtitle}</p>
         </div>
 
-        <div className="rpg-panel p-6 sm:p-7">{children}</div>
+        <div className="rpg-panel rpg-gold-border p-6 sm:p-7">{children}</div>
       </div>
     </main>
   );

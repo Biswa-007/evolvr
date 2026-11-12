@@ -162,15 +162,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ambient background glow, fixed, doesn't move with scroll */
+/* ambient dungeon grid + glow, fixed, doesn't move with scroll */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(circle at 15% 0%, rgba(240, 184, 77, 0.05), transparent 45%),
-    radial-gradient(circle at 85% 20%, rgba(197, 138, 221, 0.04), transparent 40%);
+  background-color: var(--rpg-bg);
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(240, 184, 77, 0.06), transparent 45%),
+    radial-gradient(circle at 85% 20%, rgba(197, 138, 221, 0.045), transparent 40%),
+    url("/patterns/dungeon-grid.svg");
+  background-size: auto, auto, 48px 48px;
   pointer-events: none;
 }
 
@@ -178,9 +181,15 @@ body::before {
   font-family: var(--font-display);
 }
 
-.font-mono-tabular {
-  font-family: var(--font-mono);
+.font-pixel {
+  font-family: var(--font-pixel);
   font-variant-numeric: tabular-nums;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
 }
 
 /* ── RPG Utility Classes ─────────────────────────────────── */
@@ -189,11 +198,22 @@ body::before {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--rpg-border);
-  border-radius: 8px;
-  background: linear-gradient(145deg, rgba(26, 29, 39, 0.98), rgba(16, 19, 27, 0.99));
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(28, 32, 43, 0.98) 0%, rgba(18, 21, 30, 0.99) 100%);
   box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    0 10px 26px rgba(4, 6, 12, 0.42),
+    0 2px 0 rgba(7, 9, 15, 0.9),
+    inset 0 1px 0 rgba(255, 244, 214, 0.06),
+    inset 0 0 0 1px rgba(9, 12, 19, 0.65);
+}
+
+.rpg-inset-well {
+  border: 1px solid var(--rpg-border-muted);
+  border-radius: 6px;
+  background: var(--rpg-inset);
+  box-shadow:
+    inset 0 2px 5px rgba(4, 6, 12, 0.45),
+    inset 0 1px 0 rgba(0, 0, 0, 0.3);
 }
 
 .rpg-title {
@@ -203,8 +223,30 @@ body::before {
 }
 
 .rpg-gold-border {
-  border-color: rgba(240, 184, 77, 0.5);
-  box-shadow: inset 0 0 0 1px rgba(240, 184, 77, 0.07);
+  border-color: rgba(240, 184, 77, 0.52);
+  box-shadow:
+    0 12px 28px rgba(4, 6, 12, 0.48),
+    0 2px 0 rgba(7, 9, 15, 0.92),
+    inset 0 1px 0 rgba(255, 224, 160, 0.14),
+    inset 0 0 0 1px rgba(240, 184, 77, 0.1);
+}
+
+.rpg-meter-notches {
+  background-image: linear-gradient(
+    90deg,
+    transparent calc(25% - 1px),
+    rgba(9, 12, 19, 0.65) calc(25% - 1px),
+    rgba(9, 12, 19, 0.65) 25%
+  );
+  background-size: 100% 100%;
+}
+
+.rpg-btn-gold {
+  border-bottom-width: 2px;
+  border-color: var(--rpg-copper);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 195, 0.45),
+    0 3px 10px rgba(240, 184, 77, 0.18);
 }
 
 .pixel-crisp {

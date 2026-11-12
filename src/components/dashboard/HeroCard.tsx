@@ -82,18 +82,24 @@ export function HeroCard() {
 
       <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
         <div className="flex items-center gap-4 sm:contents">
-          <div className="relative flex h-24 w-20 shrink-0 items-end justify-center overflow-hidden rounded-xl border border-[var(--rpg-gold)]/45 bg-[var(--rpg-panel-raised)] sm:h-36 sm:w-32">
+          <div
+            className="relative flex h-24 w-20 shrink-0 items-end justify-center overflow-hidden rounded-md border bg-[var(--rpg-panel-raised)] sm:h-36 sm:w-32"
+            style={{
+              borderColor: `color-mix(in srgb, ${rankColor} 55%, var(--rpg-gold))`,
+              boxShadow: `inset 0 0 22px color-mix(in srgb, ${rankColor} 16%, transparent)`,
+            }}
+          >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(240,184,77,0.22),transparent_58%)]" />
             <Image
               src={`/characters/adventurer-${avatar}.svg`}
               alt="Pixel adventurer avatar"
-              width={92}
-              height={138}
+              width={96}
+              height={128}
               priority
               unoptimized
-              className="pixel-crisp relative z-10 h-[96%] w-auto object-contain"
+              className="pixel-crisp relative z-10 h-[94%] w-auto object-contain"
             />
-            <span className="font-pixel absolute right-1 bottom-1 z-20 rounded border border-[var(--rpg-gold)]/50 bg-[var(--rpg-bg-deep)] px-1.5 py-0.5 text-[9px] text-[var(--rpg-gold)]">
+            <span className="font-pixel absolute right-1 bottom-1 z-20 rounded border border-[var(--rpg-gold)]/55 bg-[var(--rpg-bg-deep)]/95 px-1.5 py-0.5 text-[11px] leading-none text-[var(--rpg-gold)]">
               LV {characterLevel}
             </span>
           </div>
@@ -141,23 +147,29 @@ export function HeroCard() {
                 {totalXp.toLocaleString()} total XP
               </span>
             </div>
-            <div className="h-3 overflow-hidden rounded border border-[var(--rpg-border-muted)] bg-[var(--rpg-bg-deep)]/85 p-[2px]">
+            <div className="rpg-inset-well relative h-3 overflow-hidden p-[2px]">
               <motion.div
-                className="h-full rounded-sm bg-gradient-to-r from-[var(--rpg-copper)] via-[var(--rpg-gold)] to-[var(--rpg-gold-light)]"
+                className="h-full rounded-[2px] bg-gradient-to-r from-[var(--rpg-copper)] via-[var(--rpg-gold)] to-[var(--rpg-gold-light)]"
                 initial={prefersReducedMotion ? false : { width: 0 }}
                 animate={{ width: `${levelProgress}%` }}
                 transition={
                   prefersReducedMotion ? { duration: 0 } : { duration: 1.0, ease: [0.16, 1, 0.3, 1] }
                 }
               />
+              <span
+                aria-hidden="true"
+                className="rpg-meter-notches pointer-events-none absolute inset-0"
+              />
             </div>
           </div>
         </div>
 
-        <div className="hidden shrink-0 flex-col items-center gap-1 rounded-xl border border-[var(--rpg-gold)]/30 bg-[var(--rpg-bg-deep)]/75 px-5 py-4 sm:flex">
-          <Flame size={24} className="text-[var(--rpg-gold)]" aria-hidden="true" />
-          <span className="font-pixel text-3xl text-[var(--rpg-gold)]">{currentStreak}</span>
-          <span className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
+        <div className="rpg-inset-well hidden shrink-0 flex-col items-center gap-1 border-[var(--rpg-gold)]/35 px-5 py-4 sm:flex">
+          <Flame size={22} className="text-[var(--rpg-gold)]" aria-hidden="true" />
+          <span className="font-pixel text-3xl leading-none text-[var(--rpg-gold)]">
+            {currentStreak}
+          </span>
+          <span className="text-[10px] tracking-wider uppercase text-[var(--rpg-muted)]">
             Action streak
           </span>
         </div>
