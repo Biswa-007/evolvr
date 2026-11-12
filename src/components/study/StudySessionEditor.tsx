@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { useEvolvrStore } from "@/lib/store";
 
@@ -14,6 +14,8 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
   const [topics, setTopics] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const requestIdRef = useRef<string | null>(null);
 
   function reset() {
     setSubject("");
@@ -21,6 +23,8 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
     setTopics("");
     setNotes("");
     setError(null);
+    setSaving(false);
+    requestIdRef.current = null;
   }
 
   function handleClose() {
@@ -28,23 +32,35 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
     onClose();
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
+    if (saving) return;
     if (!subject.trim()) {
       setError("Give the session a subject before saving.");
       return;
     }
 
-    addStudySession({
-      subject: subject.trim(),
-      durationMinutes: duration,
-      topics: topics
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
-      notes: notes.trim() || undefined,
-    });
+    if (!requestIdRef.current) {
+      requestIdRef.current = crypto.randomUUID();
+    }
 
-    handleClose();
+    setSaving(true);
+    setError(null);
+    try {
+      await addStudySession({
+        subject: subject.trim(),
+        durationMinutes: duration,
+        topics: topics
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+        notes: notes.trim() || undefined,
+        requestId: requestIdRef.current,
+      });
+      handleClose();
+    } catch (err) {
+      setSaving(false);
+      setError(err instanceof Error ? err.message : "Couldn't save that session — try again.");
+    }
   }
 
   return (
@@ -104,10 +120,11 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
           </button>
           <button
             type="button"
+            disabled={saving}
             onClick={handleSubmit}
-            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium bg-rpg-gold/15 text-[var(--rpg-gold-light)] border border-rpg-gold/50 hover:bg-rpg-gold/25 transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium bg-rpg-gold/15 text-[var(--rpg-gold-light)] border border-rpg-gold/50 hover:bg-rpg-gold/25 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            Save session
+            {saving ? "Saving..." : "Save session"}
           </button>
         </div>
       </div>

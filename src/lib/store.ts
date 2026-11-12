@@ -15,6 +15,8 @@ import {
   fetchSubjectRanks,
   fetchTasks,
   fetchWorkouts,
+  getBrowserTimezone,
+  syncUserTimezone,
 } from "@/lib/supabase/queries";
 import { characterLevelFromStats, countConsecutiveSlackDays, divisionLabel, ladderTierColor, levelFromXp, rankFromLevel } from "./xp-engine";
 import {
@@ -82,6 +84,7 @@ interface LadderPromotionResponse {
 interface AddWorkoutResponse {
   workoutId: string;
   xpGained: number;
+  statType?: StatType;
   newStatLevel: number;
   leveledUp: boolean;
   newCharacterLevel: number;
@@ -95,6 +98,7 @@ interface AddWorkoutResponse {
 interface AddStudySessionResponse {
   sessionId: string;
   xpGained: number;
+  statType?: StatType;
   newStatLevel: number;
   leveledUp: boolean;
   newCharacterLevel: number;
@@ -147,8 +151,15 @@ interface EvolvrState {
     name: string;
     durationMinutes: number;
     exercises: { name: string; sets: ExerciseSet[] }[];
+    requestId?: string;
   }) => Promise<void>;
-  addStudySession: (session: { subject: string; durationMinutes: number; topics: string[]; notes?: string }) => Promise<void>;
+  addStudySession: (session: {
+    subject: string;
+    durationMinutes: number;
+    topics: string[];
+    notes?: string;
+    requestId?: string;
+  }) => Promise<void>;
   dismissLevelUp: () => void;
   dismissRankUp: () => void;
   dismissLadderPromotion: () => void;
@@ -212,6 +223,9 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
         return;
       }
 
+      // Sync the user's current IANA timezone before timezone-aware streak/task reads.
+      await syncUserTimezone().catch(() => {});
+
       const [stats, tasks, workouts, exerciseRanks, studySessions, subjectRanks, prs, achievements, dailyXpHistory, focusHeatmap, streaks] =
         await Promise.all([
           fetchStats(),
@@ -263,7 +277,11 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
     const supabase = createClient();
     let data: unknown;
     try {
-      const response = await supabase.rpc("complete_task", { p_task_id: taskId });
+      const response = await supabase.rpc("complete_task", {
+        p_task_id: taskId,
+        p_request_id: crypto.randomUUID(),
+        p_timezone: getBrowserTimezone(),
+      });
       if (response.error || !response.data) {
         console.error("complete_task failed", response.error);
         return false;
@@ -275,22 +293,26 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
     }
     const result = data as CompleteTaskResponse;
 
-    const popup: XPPopup = {
-      id: `${taskId}-${Date.now()}`,
-      amount: result.xpGained,
-      statType: result.statType,
-      originX: origin?.x ?? 50,
-      originY: origin?.y ?? 50,
-    };
-
     const updatedTasks = state.tasks.map((t) =>
       t.id === taskId
         ? { ...t, completedToday: true, streak: t.type === "habit" ? (t.streak ?? 0) + 1 : t.streak }
         : t
     );
 
-    const { rank: prevRank } = state;
     const newRankColor = rankFromLevel(result.newCharacterLevel).color;
+    const popups =
+      result.xpGained > 0
+        ? [
+            ...state.xpPopups,
+            {
+              id: `${taskId}-${Date.now()}`,
+              amount: result.xpGained,
+              statType: result.statType,
+              originX: origin?.x ?? 50,
+              originY: origin?.y ?? 50,
+            },
+          ]
+        : state.xpPopups;
 
     set({
       stats: { ...state.stats, [result.statType]: { xp: state.stats[result.statType].xp + result.xpGained } },
@@ -298,14 +320,17 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
       characterLevel: result.newCharacterLevel,
       rank: result.newRank,
       rankColor: newRankColor,
-      xpPopups: [...state.xpPopups, popup],
+      xpPopups: popups,
       levelUpEvent: result.leveledUp ? { statType: result.statType, newLevel: result.newStatLevel } : state.levelUpEvent,
       rankUpEvent: result.rankChanged ? { rank: result.newRank, color: newRankColor } : state.rankUpEvent,
       achievementUnlockEvent: result.newAchievements?.[0] ?? state.achievementUnlockEvent,
     });
 
-    if (result.rankChanged || prevRank !== result.newRank) {
-      fetchStreaks(state.userId!).then((streaks) => set(streaks)).catch(() => {});
+    if (state.userId) {
+      fetchStreaks(state.userId).then((streaks) => set(streaks)).catch(() => {});
+      if (result.newAchievements?.length) {
+        fetchAchievements(state.userId).then((achievements) => set({ achievements })).catch(() => {});
+      }
     }
 
     return true;
@@ -329,12 +354,14 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
       p_name: workout.name,
       p_duration_minutes: workout.durationMinutes,
       p_exercises: workout.exercises,
+      p_request_id: workout.requestId ?? crypto.randomUUID(),
+      p_timezone: getBrowserTimezone(),
     });
-    if (error) {
-      console.error("add_workout failed", error);
-      return;
+    if (error || !data) {
+      throw new Error(error?.message ?? "Failed to save workout.");
     }
     const result = data as AddWorkoutResponse;
+    const statType: StatType = result.statType ?? "strength";
 
     const newRankColor = rankFromLevel(result.newCharacterLevel).color;
     const promotion = result.promotion
@@ -342,20 +369,35 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
       : null;
 
     set({
-      stats: { ...state.stats, strength: { xp: state.stats.strength.xp + result.xpGained } },
+      stats: { ...state.stats, [statType]: { xp: state.stats[statType].xp + result.xpGained } },
       characterLevel: result.newCharacterLevel,
       rank: result.newRank,
       rankColor: newRankColor,
-      xpPopups: [...state.xpPopups, { id: `workout-${Date.now()}`, amount: result.xpGained, statType: "strength", originX: 50, originY: 18 }],
-      levelUpEvent: result.leveledUp ? { statType: "strength", newLevel: result.newStatLevel } : state.levelUpEvent,
+      xpPopups:
+        result.xpGained > 0
+          ? [...state.xpPopups, { id: `workout-${Date.now()}`, amount: result.xpGained, statType, originX: 50, originY: 18 }]
+          : state.xpPopups,
+      levelUpEvent: result.leveledUp ? { statType, newLevel: result.newStatLevel } : state.levelUpEvent,
       rankUpEvent: result.rankChanged ? { rank: result.newRank, color: newRankColor } : state.rankUpEvent,
       achievementUnlockEvent: result.newAchievements?.[0] ?? state.achievementUnlockEvent,
       ladderPromotionEvent: promotion ?? state.ladderPromotionEvent,
     });
 
-    // refetch the slices that the RPC may have touched, so IDs/derived fields stay correct
-    const [workouts, exerciseRanks, prs] = await Promise.all([fetchWorkouts(), fetchExerciseRanks(), fetchPersonalRecords()]);
-    set({ workouts, exerciseRanks, prs });
+    // Refetch derived slices in parallel so PRs, ranks, streaks, and unlocked achievements stay exact.
+    const [workouts, exerciseRanks, prs, streaks, achievements] = await Promise.all([
+      fetchWorkouts(),
+      fetchExerciseRanks(),
+      fetchPersonalRecords(),
+      state.userId ? fetchStreaks(state.userId) : Promise.resolve(null),
+      result.newAchievements?.length && state.userId ? fetchAchievements(state.userId) : Promise.resolve(null),
+    ]);
+    set({
+      workouts,
+      exerciseRanks,
+      prs,
+      ...(streaks ?? {}),
+      ...(achievements ? { achievements } : {}),
+    });
   },
 
   addStudySession: async (session) => {
@@ -366,12 +408,14 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
       p_duration_minutes: session.durationMinutes,
       p_topics: session.topics,
       p_notes: session.notes ?? null,
+      p_request_id: session.requestId ?? crypto.randomUUID(),
+      p_timezone: getBrowserTimezone(),
     });
-    if (error) {
-      console.error("add_study_session failed", error);
-      return;
+    if (error || !data) {
+      throw new Error(error?.message ?? "Failed to save study session.");
     }
     const result = data as AddStudySessionResponse;
+    const statType: StatType = result.statType ?? "discipline";
 
     const newRankColor = rankFromLevel(result.newCharacterLevel).color;
     const promotion = result.promotion
@@ -379,23 +423,34 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
       : null;
 
     set({
-      stats: { ...state.stats, discipline: { xp: state.stats.discipline.xp + result.xpGained } },
+      stats: { ...state.stats, [statType]: { xp: state.stats[statType].xp + result.xpGained } },
       characterLevel: result.newCharacterLevel,
       rank: result.newRank,
       rankColor: newRankColor,
-      xpPopups: [...state.xpPopups, { id: `study-${Date.now()}`, amount: result.xpGained, statType: "discipline", originX: 50, originY: 18 }],
-      levelUpEvent: result.leveledUp ? { statType: "discipline", newLevel: result.newStatLevel } : state.levelUpEvent,
+      xpPopups:
+        result.xpGained > 0
+          ? [...state.xpPopups, { id: `study-${Date.now()}`, amount: result.xpGained, statType, originX: 50, originY: 18 }]
+          : state.xpPopups,
+      levelUpEvent: result.leveledUp ? { statType, newLevel: result.newStatLevel } : state.levelUpEvent,
       rankUpEvent: result.rankChanged ? { rank: result.newRank, color: newRankColor } : state.rankUpEvent,
       achievementUnlockEvent: result.newAchievements?.[0] ?? state.achievementUnlockEvent,
       ladderPromotionEvent: promotion ?? state.ladderPromotionEvent,
     });
 
-    const [studySessions, subjectRanks, focusHeatmap] = await Promise.all([
+    const [studySessions, subjectRanks, focusHeatmap, streaks, achievements] = await Promise.all([
       fetchStudySessions(),
       fetchSubjectRanks(),
       fetchFocusHeatmap(),
+      state.userId ? fetchStreaks(state.userId) : Promise.resolve(null),
+      result.newAchievements?.length && state.userId ? fetchAchievements(state.userId) : Promise.resolve(null),
     ]);
-    set({ studySessions, subjectRanks, focusHeatmap });
+    set({
+      studySessions,
+      subjectRanks,
+      focusHeatmap,
+      ...(streaks ?? {}),
+      ...(achievements ? { achievements } : {}),
+    });
   },
 
   dismissLevelUp: () => set({ levelUpEvent: null }),

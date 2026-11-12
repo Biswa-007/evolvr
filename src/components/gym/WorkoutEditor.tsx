@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, History } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useEvolvrStore } from "@/lib/store";
@@ -37,6 +37,8 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
   const [duration, setDuration] = useState(45);
   const [exercises, setExercises] = useState<DraftExercise[]>([emptyExercise()]);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const requestIdRef = useRef<string | null>(null);
   const [knownExercises, setKnownExercises] = useState<string[]>([]);
   const [lastPerformance, setLastPerformance] = useState<Record<string, { date: string; sets: ExerciseSet[] } | null>>({});
 
@@ -52,6 +54,8 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
     setDuration(45);
     setExercises([emptyExercise()]);
     setError(null);
+    setSaving(false);
+    requestIdRef.current = null;
     setLastPerformance({});
   }
 
@@ -98,7 +102,8 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
     setExercises((prev) => prev.filter((ex) => ex.key !== key));
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
+    if (saving) return;
     const trimmedName = name.trim() || "Workout";
     const validExercises = exercises
       .filter((ex) => ex.name.trim().length > 0 && ex.sets.length > 0)
@@ -112,13 +117,24 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
       return;
     }
 
-    addWorkout({
-      name: trimmedName,
-      durationMinutes: duration,
-      exercises: validExercises,
-    });
+    if (!requestIdRef.current) {
+      requestIdRef.current = crypto.randomUUID();
+    }
 
-    handleClose();
+    setSaving(true);
+    setError(null);
+    try {
+      await addWorkout({
+        name: trimmedName,
+        durationMinutes: duration,
+        exercises: validExercises,
+        requestId: requestIdRef.current,
+      });
+      handleClose();
+    } catch (err) {
+      setSaving(false);
+      setError(err instanceof Error ? err.message : "Couldn't save that workout — try again.");
+    }
   }
 
   return (
@@ -283,10 +299,11 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
           </button>
           <button
             type="button"
+            disabled={saving}
             onClick={handleSubmit}
-            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium bg-rpg-gold/15 text-[var(--rpg-gold-light)] border border-rpg-gold/50 hover:bg-rpg-gold/25 transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium bg-rpg-gold/15 text-[var(--rpg-gold-light)] border border-rpg-gold/50 hover:bg-rpg-gold/25 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            Save workout
+            {saving ? "Saving..." : "Save workout"}
           </button>
         </div>
       </div>
