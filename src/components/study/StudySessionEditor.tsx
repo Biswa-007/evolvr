@@ -5,7 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { useEvolvrStore } from "@/lib/store";
 
 const inputClass =
-  "w-full bg-bg-elevated border border-border-soft rounded-lg px-3 py-2 text-sm text-text-hi placeholder:text-text-low focus:outline-none focus:border-primary/50 transition-colors";
+  "w-full bg-[var(--rpg-inset)] border border-[var(--rpg-border-muted)] rounded-lg px-3 py-2 text-sm text-rpg-text placeholder:text-rpg-dim focus:outline-none focus:border-rpg-gold/60 transition-colors";
 
 export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
   const addStudySession = useEvolvrStore((s) => s.addStudySession);
@@ -52,7 +52,7 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-3 gap-3">
           <div className="col-span-2">
-            <label className="text-xs text-text-mid mb-1 block">Subject</label>
+            <label className="text-xs text-rpg-muted mb-1 block">Subject</label>
             <input
               className={inputClass}
               placeholder="e.g. Data Structures"
@@ -61,7 +61,7 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
             />
           </div>
           <div>
-            <label className="text-xs text-text-mid mb-1 block">Duration (min)</label>
+            <label className="text-xs text-rpg-muted mb-1 block">Duration (min)</label>
             <input
               type="number"
               min={0}
@@ -73,7 +73,7 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
         </div>
 
         <div>
-          <label className="text-xs text-text-mid mb-1 block">Topics covered (comma separated)</label>
+          <label className="text-xs text-rpg-muted mb-1 block">Topics covered (comma separated)</label>
           <input
             className={inputClass}
             placeholder="Binary trees, Heaps"
@@ -83,7 +83,7 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
         </div>
 
         <div>
-          <label className="text-xs text-text-mid mb-1 block">Notes (optional)</label>
+          <label className="text-xs text-rpg-muted mb-1 block">Notes (optional)</label>
           <textarea
             className={inputClass + " min-h-20 resize-none"}
             placeholder="Anything worth remembering..."
@@ -92,18 +92,20 @@ export function StudySessionEditor({ open, onClose }: { open: boolean; onClose: 
           />
         </div>
 
-        {error && <p className="text-xs text-danger">{error}</p>}
+        {error && <p role="alert" className="text-xs text-status-danger">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
           <button
+            type="button"
             onClick={handleClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-text-mid hover:text-text-hi"
+            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium text-rpg-muted hover:text-rpg-text transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleSubmit}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 transition-colors"
+            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium bg-rpg-gold/15 text-[var(--rpg-gold-light)] border border-rpg-gold/50 hover:bg-rpg-gold/25 transition-colors cursor-pointer"
           >
             Save session
           </button>

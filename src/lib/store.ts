@@ -135,7 +135,7 @@ interface EvolvrState {
   achievementUnlockEvent: UnlockedAchievement | null;
 
   hydrate: () => Promise<void>;
-  completeTask: (taskId: string, origin?: { x: number; y: number }) => Promise<void>;
+  completeTask: (taskId: string, origin?: { x: number; y: number }) => Promise<boolean>;
   createNewTask: (input: {
     title: string;
     type: "habit" | "quest";
@@ -258,13 +258,20 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
   completeTask: async (taskId, origin) => {
     const state = get();
     const task = state.tasks.find((t) => t.id === taskId);
-    if (!task || task.completedToday) return;
+    if (!task || task.completedToday) return false;
 
     const supabase = createClient();
-    const { data, error } = await supabase.rpc("complete_task", { p_task_id: taskId });
-    if (error) {
-      console.error("complete_task failed", error);
-      return;
+    let data: unknown;
+    try {
+      const response = await supabase.rpc("complete_task", { p_task_id: taskId });
+      if (response.error || !response.data) {
+        console.error("complete_task failed", response.error);
+        return false;
+      }
+      data = response.data;
+    } catch (err) {
+      console.error("complete_task failed", err);
+      return false;
     }
     const result = data as CompleteTaskResponse;
 
@@ -300,6 +307,8 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
     if (result.rankChanged || prevRank !== result.newRank) {
       fetchStreaks(state.userId!).then((streaks) => set(streaks)).catch(() => {});
     }
+
+    return true;
   },
 
   createNewTask: async (input) => {

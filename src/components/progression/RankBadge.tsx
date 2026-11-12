@@ -21,13 +21,13 @@ export function RankBadge({
       style={{
         width: size,
         height: size,
-        filter: glow ? `drop-shadow(0 0 10px ${color}80)` : undefined,
+        filter: glow ? `drop-shadow(0 0 10px color-mix(in srgb, ${color} 50%, transparent))` : undefined,
       }}
     >
-      <svg viewBox="0 0 100 110" width={size} height={size} className="absolute inset-0">
+      <svg viewBox="0 0 100 110" width={size} height={size} className="absolute inset-0" aria-hidden="true">
         <polygon
           points="50,2 95,27 95,82 50,108 5,82 5,27"
-          fill="var(--card)"
+          fill="var(--rpg-panel)"
           stroke={color}
           strokeWidth="3"
         />

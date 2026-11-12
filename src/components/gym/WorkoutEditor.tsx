@@ -29,7 +29,7 @@ function formatSet(set: ExerciseSet) {
 }
 
 const inputClass =
-  "w-full bg-bg-elevated border border-border-soft rounded-lg px-3 py-2 text-sm text-text-hi placeholder:text-text-low focus:outline-none focus:border-primary/50 transition-colors";
+  "w-full bg-[var(--rpg-inset)] border border-[var(--rpg-border-muted)] rounded-lg px-3 py-2 text-sm text-rpg-text placeholder:text-rpg-dim focus:outline-none focus:border-rpg-gold/60 transition-colors";
 
 export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
   const addWorkout = useEvolvrStore((s) => s.addWorkout);
@@ -126,7 +126,7 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-3 gap-3">
           <div className="col-span-2">
-            <label className="text-xs text-text-mid mb-1 block">Workout name</label>
+            <label className="text-xs text-rpg-muted mb-1 block">Workout name</label>
             <input
               className={inputClass}
               placeholder="Push Day"
@@ -135,7 +135,7 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
             />
           </div>
           <div>
-            <label className="text-xs text-text-mid mb-1 block">Duration (min)</label>
+            <label className="text-xs text-rpg-muted mb-1 block">Duration (min)</label>
             <input
               type="number"
               min={0}
@@ -150,7 +150,7 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
           {exercises.map((ex) => {
             const last = lastPerformance[ex.name.trim().toLowerCase()];
             return (
-              <div key={ex.key} className="border border-border-soft rounded-xl p-3.5">
+              <div key={ex.key} className="bg-[var(--rpg-inset)]/60 border border-[var(--rpg-border-muted)] rounded-xl p-3.5">
                 <div className="flex items-center gap-2 mb-1">
                   <input
                     className={inputClass}
@@ -161,8 +161,9 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
                     onBlur={(e) => lookupLastPerformance(e.target.value)}
                   />
                   <button
+                    type="button"
                     onClick={() => removeExercise(ex.key)}
-                    className="shrink-0 text-text-low hover:text-danger p-2"
+                    className="shrink-0 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-rpg-dim hover:text-status-danger transition-colors cursor-pointer"
                     aria-label="Remove exercise"
                   >
                     <Trash2 size={16} />
@@ -170,25 +171,27 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
                 </div>
 
                 {last && (
-                  <p className="flex items-center gap-1.5 text-[11px] text-text-low mb-2.5">
-                    <History size={11} className="shrink-0" />
+                  <p className="flex items-center gap-1.5 text-[11px] text-rpg-dim mb-2.5">
+                    <History size={11} className="shrink-0 text-rpg-gold" />
                     Last time ({new Date(last.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}):{" "}
-                    <span className="text-text-mid font-mono-tabular">{last.sets.map(formatSet).join(", ")}</span>
+                    <span className="text-rpg-muted font-mono-tabular">{last.sets.map(formatSet).join(", ")}</span>
                   </p>
                 )}
 
                 <div className="flex flex-col gap-2 mt-2">
                   {ex.sets.map((set, i) => (
-                    <div key={set.key} className="grid grid-cols-[18px_auto_1fr_1fr_28px] items-center gap-1.5">
-                      <span className="font-mono-tabular text-xs text-text-low">{i + 1}</span>
+                    <div key={set.key} className="grid grid-cols-[18px_auto_1fr_1fr_32px] items-center gap-1.5">
+                      <span className="font-mono-tabular text-xs text-rpg-dim">{i + 1}</span>
 
-                      <div className="flex rounded-lg border border-border-soft overflow-hidden shrink-0">
+                      <div className="flex rounded-lg border border-[var(--rpg-border-muted)] overflow-hidden shrink-0">
                         <button
                           type="button"
                           onClick={() => updateSet(ex.key, set.key, { weightType: "kg" })}
                           className={
-                            "px-2 py-2 text-xs font-medium transition-colors " +
-                            (set.weightType === "kg" ? "bg-primary/15 text-primary" : "bg-bg-elevated text-text-low hover:text-text-mid")
+                            "px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer " +
+                            (set.weightType === "kg"
+                              ? "bg-rpg-gold/15 text-[var(--rpg-gold-light)]"
+                              : "bg-[var(--rpg-inset)] text-rpg-dim hover:text-rpg-muted")
                           }
                         >
                           Kg
@@ -197,8 +200,10 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
                           type="button"
                           onClick={() => updateSet(ex.key, set.key, { weightType: "bodyweight" })}
                           className={
-                            "px-2 py-2 text-xs font-medium border-l border-border-soft transition-colors " +
-                            (set.weightType === "bodyweight" ? "bg-primary/15 text-primary" : "bg-bg-elevated text-text-low hover:text-text-mid")
+                            "px-2.5 py-2 text-xs font-medium border-l border-[var(--rpg-border-muted)] transition-colors cursor-pointer " +
+                            (set.weightType === "bodyweight"
+                              ? "bg-rpg-gold/15 text-[var(--rpg-gold-light)]"
+                              : "bg-[var(--rpg-inset)] text-rpg-dim hover:text-rpg-muted")
                           }
                         >
                           BW
@@ -216,7 +221,7 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
                           onChange={(e) => updateSet(ex.key, set.key, { weight: Number(e.target.value) || 0 })}
                         />
                       ) : (
-                        <div className="text-xs text-text-low flex items-center justify-center">—</div>
+                        <div className="text-xs text-rpg-dim flex items-center justify-center">—</div>
                       )}
 
                       <input
@@ -229,8 +234,9 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
                       />
 
                       <button
+                        type="button"
                         onClick={() => removeSet(ex.key, set.key)}
-                        className="text-text-low hover:text-danger p-1 justify-self-end"
+                        className="text-rpg-dim hover:text-status-danger p-1.5 justify-self-end transition-colors cursor-pointer"
                         aria-label="Remove set"
                       >
                         <Trash2 size={14} />
@@ -239,12 +245,13 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
                   ))}
                 </div>
 
-              <button
-                onClick={() => addSet(ex.key)}
-                className="mt-2.5 flex items-center gap-1 text-xs text-primary hover:text-primary/80"
-              >
-                <Plus size={13} /> Add set
-              </button>
+                <button
+                  type="button"
+                  onClick={() => addSet(ex.key)}
+                  className="mt-2.5 flex items-center gap-1 text-xs font-medium text-rpg-gold hover:text-[var(--rpg-gold-light)] transition-colors cursor-pointer"
+                >
+                  <Plus size={13} /> Add set
+                </button>
               </div>
             );
           })}
@@ -257,24 +264,27 @@ export function WorkoutEditor({ open, onClose }: { open: boolean; onClose: () =>
         </datalist>
 
         <button
+          type="button"
           onClick={addExercise}
-          className="flex items-center justify-center gap-1.5 text-sm font-medium py-2.5 rounded-lg border border-dashed border-border-soft text-text-mid hover:text-primary hover:border-primary/40 transition-colors"
+          className="min-h-[44px] flex items-center justify-center gap-1.5 text-sm font-medium py-2.5 rounded-lg border border-dashed border-[var(--rpg-border-muted)] text-rpg-muted hover:text-rpg-gold hover:border-rpg-gold/50 transition-colors cursor-pointer"
         >
           <Plus size={15} /> Add exercise
         </button>
 
-        {error && <p className="text-xs text-danger">{error}</p>}
+        {error && <p role="alert" className="text-xs text-status-danger">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
           <button
+            type="button"
             onClick={handleClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-text-mid hover:text-text-hi"
+            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium text-rpg-muted hover:text-rpg-text transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleSubmit}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 transition-colors"
+            className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium bg-rpg-gold/15 text-[var(--rpg-gold-light)] border border-rpg-gold/50 hover:bg-rpg-gold/25 transition-colors cursor-pointer"
           >
             Save workout
           </button>

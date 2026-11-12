@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Check, Flame, X } from "lucide-react";
-import { Task } from "@/lib/types";
+import { motion, useReducedMotion } from "framer-motion";
+import { AlertCircle, Check, Flame, Loader2, X } from "lucide-react";
+import type { Task } from "@/lib/types";
 import { useEvolvrStore } from "@/lib/store";
 import { STAT_COLORS, STAT_LABELS } from "@/lib/xp-engine";
 import { cn } from "@/lib/utils";
+import { PixelIcon, STAT_PIXEL_ICON } from "@/components/ui/PixelIcon";
 
 const DIFFICULTY_PIPS: Record<Task["difficulty"], number> = {
   small: 1,
@@ -15,100 +16,179 @@ const DIFFICULTY_PIPS: Record<Task["difficulty"], number> = {
   major: 4,
 };
 
+const DIFFICULTY_LABEL: Record<Task["difficulty"], string> = {
+  small: "SIDE QUEST",
+  medium: "QUEST",
+  hard: "CHALLENGE",
+  major: "EPIC",
+};
+
 export function QuestCard({ task }: { task: Task }) {
   const completeTask = useEvolvrStore((s) => s.completeTask);
   const removeTask = useEvolvrStore((s) => s.removeTask);
   const ref = useRef<HTMLButtonElement>(null);
   const color = STAT_COLORS[task.statType];
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
-  function handleComplete() {
-    if (task.completedToday) return;
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [completionError, setCompletionError] = useState<string | null>(null);
+
+  async function handleComplete() {
+    if (task.completedToday || completing) return;
+    setCompleting(true);
+    setCompletionError(null);
+
     const rect = ref.current?.getBoundingClientRect();
     const origin = rect
       ? {
           x: ((rect.left + rect.width / 2) / window.innerWidth) * 100,
-          y: ((rect.top) / window.innerHeight) * 100,
+          y: (rect.top / window.innerHeight) * 100,
         }
       : undefined;
-    completeTask(task.id, origin);
+
+    try {
+      const ok: boolean | void = await completeTask(task.id, origin);
+      if (ok === false) {
+        setCompletionError("Could not record completion. Tap to retry.");
+      }
+    } catch {
+      setCompletionError("Could not record completion. Tap to retry.");
+    } finally {
+      setCompleting(false);
+    }
   }
 
   return (
     <div
       className={cn(
-        "group flex items-center gap-3 rounded-xl border bg-card px-4 py-3.5 transition-colors",
-        task.completedToday ? "border-border-soft opacity-60" : "border-border hover:border-border-soft"
+        "group flex flex-col gap-2 rounded-xl border px-3 py-3 transition-colors sm:px-4",
+        task.completedToday
+          ? "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]/60 opacity-65"
+          : "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] hover:border-[var(--rpg-gold)]/40 hover:bg-[var(--rpg-panel-raised)]/85"
       )}
     >
-      <button
-        ref={ref}
-        onClick={handleComplete}
-        aria-label={task.completedToday ? `${task.title} completed` : `Complete ${task.title}`}
-        disabled={task.completedToday}
-        className={cn(
-          "shrink-0 w-9 h-9 rounded-full border flex items-center justify-center transition-all",
-          task.completedToday ? "bg-success/15 border-success/40" : "border-border-soft hover:border-primary/50"
-        )}
-      >
-        {task.completedToday ? (
-          <Check size={16} className="text-success" />
-        ) : (
-          <motion.div whileTap={{ scale: 0.85 }} className="w-3 h-3 rounded-full" style={{ background: color }} />
-        )}
-      </button>
-
-      <div className="flex-1 min-w-0">
-        <p className={cn("text-sm font-medium text-text-hi truncate", task.completedToday && "line-through")}>
-          {task.title}
-        </p>
-        <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-[11px]" style={{ color }}>
-            {STAT_LABELS[task.statType]}
-          </span>
-          <span className="flex gap-0.5">
-            {Array.from({ length: 4 }, (_, i) => (
-              <span
-                key={i}
-                className="w-1 h-1 rounded-full"
-                style={{ background: i < DIFFICULTY_PIPS[task.difficulty] ? color : "var(--border)" }}
-              />
-            ))}
-          </span>
-          {task.type === "habit" && task.streak !== undefined && (
-            <span className="flex items-center gap-0.5 text-[11px] text-xp-gold">
-              <Flame size={11} />
-              {task.streak}
-            </span>
+      <div className="flex items-center gap-3">
+        <button
+          ref={ref}
+          type="button"
+          onClick={handleComplete}
+          aria-label={task.completedToday ? `${task.title} completed` : `Complete ${task.title}`}
+          disabled={task.completedToday || completing}
+          className={cn(
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]",
+            task.completedToday
+              ? "border-[var(--status-success)]/45 bg-[var(--status-success)]/15 text-[var(--status-success)]"
+              : "border-[var(--rpg-border)] bg-[var(--rpg-bg-deep)] text-[var(--rpg-dim)] hover:border-[var(--rpg-gold)]/60 hover:text-[var(--rpg-gold)] disabled:opacity-60"
           )}
+        >
+          {task.completedToday ? (
+            <Check size={17} aria-hidden="true" />
+          ) : completing ? (
+            <Loader2 size={16} className="animate-spin text-[var(--rpg-gold)]" aria-hidden="true" />
+          ) : (
+            <motion.span
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.82 }}
+              className="h-3 w-3 rounded-sm"
+              style={{
+                background: color,
+                boxShadow: `0 0 9px color-mix(in srgb, ${color} 35%, transparent)`,
+              }}
+            />
+          )}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              "truncate text-xs font-semibold text-[var(--rpg-text)] sm:text-sm",
+              task.completedToday && "line-through"
+            )}
+          >
+            {task.title}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span
+              className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase"
+              style={{ color }}
+            >
+              <PixelIcon name={STAT_PIXEL_ICON[task.statType]} size={13} />
+              {STAT_LABELS[task.statType]}
+            </span>
+            <span className="text-[10px] font-medium tracking-wide text-[var(--rpg-dim)]">
+              {DIFFICULTY_LABEL[task.difficulty]}
+            </span>
+            <span className="flex gap-[3px]" aria-hidden="true">
+              {Array.from({ length: 4 }, (_, i) => (
+                <i
+                  key={i}
+                  className="h-1.5 w-1.5 rounded-[1px]"
+                  style={{
+                    background:
+                      i < DIFFICULTY_PIPS[task.difficulty] ? color : "var(--rpg-border-muted)",
+                  }}
+                />
+              ))}
+            </span>
+            {task.type === "habit" && task.streak !== undefined && (
+              <span className="flex items-center gap-0.5 text-[10px] font-semibold text-[var(--rpg-gold)]">
+                <Flame size={11} aria-hidden="true" />
+                {task.streak}
+              </span>
+            )}
+          </div>
         </div>
+
+        <span className="font-mono-tabular shrink-0 rounded-md border border-[var(--rpg-gold)]/25 bg-[var(--rpg-gold)]/10 px-2 py-1 text-[11px] font-semibold text-[var(--rpg-gold)]">
+          +{task.xpReward} XP
+        </span>
+
+        {confirmingDelete ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => removeTask(task.id)}
+              className="min-h-[36px] rounded px-2 py-1 text-[11px] font-semibold text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)]"
+            >
+              Remove
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              className="min-h-[36px] rounded px-2 py-1 text-[11px] text-[var(--rpg-muted)] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)]"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-md text-[var(--rpg-dim)] opacity-100 transition-opacity hover:text-[var(--status-danger)] focus:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)] sm:opacity-0 sm:group-hover:opacity-100"
+            aria-label={`Remove ${task.title}`}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      <span className="font-mono-tabular text-xs text-text-mid shrink-0">+{task.xpReward} XP</span>
-
-      {confirmingDelete ? (
-        <div className="flex items-center gap-1 shrink-0">
+      {completionError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-md border border-[var(--status-danger)]/35 bg-[var(--status-danger)]/10 px-2.5 py-1.5 text-[11px] text-[var(--status-danger)]"
+        >
+          <span className="flex items-center gap-1.5">
+            <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+            {completionError}
+          </span>
           <button
-            onClick={() => removeTask(task.id)}
-            className="text-[11px] font-medium text-danger px-2 py-1 rounded hover:bg-danger/10"
+            type="button"
+            onClick={handleComplete}
+            className="shrink-0 rounded border border-[var(--status-danger)]/40 px-2 py-0.5 text-[10px] font-semibold hover:bg-[var(--status-danger)]/15"
           >
-            Remove
-          </button>
-          <button
-            onClick={() => setConfirmingDelete(false)}
-            className="text-[11px] text-text-low px-2 py-1 rounded hover:bg-bg-elevated"
-          >
-            Cancel
+            Retry
           </button>
         </div>
-      ) : (
-        <button
-          onClick={() => setConfirmingDelete(true)}
-          className="shrink-0 text-text-low hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-1"
-          aria-label={`Remove ${task.title}`}
-        >
-          <X size={14} />
-        </button>
       )}
     </div>
   );

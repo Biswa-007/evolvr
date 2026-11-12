@@ -1,69 +1,167 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Flame, Crown } from "lucide-react";
+import Image from "next/image";
+import { motion, useReducedMotion } from "framer-motion";
+import { Flame, Sparkles } from "lucide-react";
 import { useEvolvrStore } from "@/lib/store";
-import { RankBadge } from "@/components/progression/RankBadge";
-import { levelFromXp, xpRequiredForLevel } from "@/lib/xp-engine";
+import { levelFromXp } from "@/lib/xp-engine";
+import { useCharacterAvatar } from "@/components/progress/AvatarProvider";
+
+function HeroHeaderMeta({
+  rank,
+  rankColor,
+  displayName,
+  headingClassName,
+}: {
+  rank: string;
+  rankColor: string;
+  displayName: string;
+  headingClassName: string;
+}) {
+  return (
+    <>
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <span className="text-[10px] font-bold tracking-[0.22em] uppercase text-[var(--rpg-gold)]">
+          Your journey continues
+        </span>
+        <span
+          className="rounded border px-2 py-0.5 text-[10px] font-semibold"
+          style={{
+            borderColor: `color-mix(in srgb, ${rankColor} 35%, transparent)`,
+            background: `color-mix(in srgb, ${rankColor} 12%, transparent)`,
+            color: rankColor,
+          }}
+        >
+          {rank}
+        </span>
+      </div>
+      <h2 className={headingClassName}>Welcome back, {displayName}</h2>
+    </>
+  );
+}
 
 export function HeroCard() {
   const characterLevel = useEvolvrStore((s) => s.characterLevel);
   const rank = useEvolvrStore((s) => s.rank);
   const rankColor = useEvolvrStore((s) => s.rankColor);
   const currentStreak = useEvolvrStore((s) => s.currentStreak);
+  const displayName = useEvolvrStore((s) => s.displayName);
   const stats = useEvolvrStore((s) => s.stats);
+  const { avatar } = useCharacterAvatar();
+  const prefersReducedMotion = useReducedMotion();
 
-  // aggregate xp bar = average progress-into-level across stats, for a single satisfying headline bar
-  const progressValues = Object.values(stats).map((s) => {
-    const { xpIntoLevel, xpForNextLevel } = levelFromXp(s.xp);
-    return xpIntoLevel / xpForNextLevel;
-  });
-  const avgPct = (progressValues.reduce((a, b) => a + b, 0) / progressValues.length) * 100;
-  const totalIntoLevel = Math.round((avgPct / 100) * xpRequiredForLevel(characterLevel));
+  const statLevels = Object.values(stats).map((s) => levelFromXp(s.xp).level);
+  const averageStatLevel = statLevels.length
+    ? statLevels.reduce((a, b) => a + b, 0) / statLevels.length
+    : characterLevel;
+  // Character level is floor(average stat level); show honest progress toward the next threshold.
+  const levelProgress = Math.max(0, Math.min(100, (averageStatLevel - characterLevel) * 100));
+  const totalXp = Object.values(stats).reduce((sum, stat) => sum + stat.xp, 0);
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 md:p-7">
+    <section className="rpg-panel rpg-gold-border min-h-[190px] p-4 sm:p-6">
+      <div className="pointer-events-none absolute inset-0">
+        <Image
+          src="/scenes/journey-dusk.webp"
+          alt=""
+          fill
+          priority
+          unoptimized
+          sizes="100vw"
+          className="object-cover object-center opacity-45"
+        />
+      </div>
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--rpg-bg-deep)]/95 via-[var(--rpg-bg-deep)]/82 to-[var(--rpg-bg-deep)]/55" />
       <div
-        className="absolute -top-24 -right-24 w-64 h-64 rounded-full opacity-20 blur-3xl pointer-events-none"
-        style={{ background: rankColor }}
+        className="pointer-events-none absolute inset-0 opacity-75"
+        style={{
+          background:
+            "radial-gradient(ellipse at 78% 48%, rgba(95, 116, 147, 0.22), transparent 43%), linear-gradient(105deg, rgba(240, 184, 77, 0.08), transparent 52%)",
+        }}
       />
-      <div className="relative flex items-center gap-5">
-        <RankBadge color={rankColor} size={72}>
-          <Crown size={28} />
-        </RankBadge>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-0.5">
-            <p className="text-xs uppercase tracking-widest font-medium" style={{ color: rankColor }}>
-              {rank}
+      <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+        <div className="flex items-center gap-4 sm:contents">
+          <div className="relative flex h-24 w-20 shrink-0 items-end justify-center overflow-hidden rounded-xl border border-[var(--rpg-gold)]/45 bg-[var(--rpg-panel-raised)] sm:h-36 sm:w-32">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(240,184,77,0.22),transparent_58%)]" />
+            <Image
+              src={`/characters/adventurer-${avatar}.svg`}
+              alt="Pixel adventurer avatar"
+              width={92}
+              height={138}
+              priority
+              unoptimized
+              className="pixel-crisp relative z-10 h-[96%] w-auto object-contain"
+            />
+            <span className="font-pixel absolute right-1 bottom-1 z-20 rounded border border-[var(--rpg-gold)]/50 bg-[var(--rpg-bg-deep)] px-1.5 py-0.5 text-[9px] text-[var(--rpg-gold)]">
+              LV {characterLevel}
+            </span>
+          </div>
+
+          <div className="min-w-0 flex-1 sm:hidden">
+            <HeroHeaderMeta
+              rank={rank}
+              rankColor={rankColor}
+              displayName={displayName}
+              headingClassName="rpg-title truncate text-xl font-bold text-[var(--rpg-text)]"
+            />
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-[var(--rpg-gold)]/30 bg-[var(--rpg-bg-deep)]/85 px-2.5 py-1 text-xs">
+              <Flame size={14} className="text-[var(--rpg-gold)]" aria-hidden="true" />
+              <span className="font-mono-tabular font-bold text-[var(--rpg-gold)]">
+                {currentStreak}d
+              </span>
+              <span className="text-[10px] uppercase tracking-wider text-[var(--rpg-muted)]">
+                Action streak
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="hidden sm:block">
+            <HeroHeaderMeta
+              rank={rank}
+              rankColor={rankColor}
+              displayName={displayName}
+              headingClassName="rpg-title truncate text-2xl font-bold text-[var(--rpg-text)] sm:text-3xl"
+            />
+            <p className="mt-1 text-xs text-[var(--rpg-muted)] sm:text-sm">
+              Every quest completed writes another line in your story.
             </p>
           </div>
-          <h1 className="font-display font-bold text-2xl md:text-3xl text-text-hi mb-3">
-            Level {characterLevel}
-          </h1>
 
-          <div className="h-2.5 rounded-full bg-bg-elevated border border-border-soft overflow-hidden mb-1.5">
-            <motion.div
-              className="h-full rounded-full"
-              style={{ background: rankColor, boxShadow: `0 0 10px ${rankColor}66` }}
-              initial={{ width: 0 }}
-              animate={{ width: `${avgPct}%` }}
-              transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-            />
+          <div className="max-w-xl sm:mt-5">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="flex items-center gap-1.5 font-semibold text-[var(--rpg-gold)]">
+                <Sparkles size={13} aria-hidden="true" />
+                LEVEL {characterLevel} PROGRESS
+              </span>
+              <span className="font-mono-tabular text-[var(--rpg-muted)]">
+                {Math.round(levelProgress)}% to Level {characterLevel + 1} ·{" "}
+                {totalXp.toLocaleString()} total XP
+              </span>
+            </div>
+            <div className="h-3 overflow-hidden rounded border border-[var(--rpg-border-muted)] bg-[var(--rpg-bg-deep)]/85 p-[2px]">
+              <motion.div
+                className="h-full rounded-sm bg-gradient-to-r from-[var(--rpg-copper)] via-[var(--rpg-gold)] to-[var(--rpg-gold-light)]"
+                initial={prefersReducedMotion ? false : { width: 0 }}
+                animate={{ width: `${levelProgress}%` }}
+                transition={
+                  prefersReducedMotion ? { duration: 0 } : { duration: 1.0, ease: [0.16, 1, 0.3, 1] }
+                }
+              />
+            </div>
           </div>
-          <p className="font-mono-tabular text-xs text-text-mid">
-            {totalIntoLevel} / {xpRequiredForLevel(characterLevel)} XP
-          </p>
         </div>
 
-        <div className="hidden sm:flex flex-col items-center gap-1 pl-5 border-l border-border-soft">
-          <div className="flex items-center gap-1 text-xp-gold">
-            <Flame size={20} />
-            <span className="font-display font-bold text-xl">{currentStreak}</span>
-          </div>
-          <span className="text-[11px] text-text-low">day streak</span>
+        <div className="hidden shrink-0 flex-col items-center gap-1 rounded-xl border border-[var(--rpg-gold)]/30 bg-[var(--rpg-bg-deep)]/75 px-5 py-4 sm:flex">
+          <Flame size={24} className="text-[var(--rpg-gold)]" aria-hidden="true" />
+          <span className="font-pixel text-3xl text-[var(--rpg-gold)]">{currentStreak}</span>
+          <span className="text-[10px] tracking-wider uppercase text-[var(--rpg-dim)]">
+            Action streak
+          </span>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
