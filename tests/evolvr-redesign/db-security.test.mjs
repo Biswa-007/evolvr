@@ -596,4 +596,69 @@ describe("Phase 4 PostgreSQL Security & Integrity Hardening (0012)", () => {
     ).rows[0].s;
     assert.equal(bStreakWithOnlyPresence, 0);
   });
+
+  it("passes Phase 4B preflight checks: double-apply safety, overload cleanup, pinned search_path, execute grants, and post-0012 signup trigger", async () => {
+    // Re-applying 0011 and 0012 must be safe and idempotent without errors or duplicate policies/overloads.
+    const sql0011 = fs.readFileSync(path.join(migrationsDir, "0011_daily_presence.sql"), "utf8");
+    const sql0012 = fs.readFileSync(path.join(migrationsDir, "0012_security_timezone_hardening.sql"), "utf8");
+    await db.exec(sql0011);
+    await db.exec(sql0012);
+
+    // Ensure old pre-0012 RPC overloads were removed (exactly 1 overload per hardened write RPC)
+    const overloadCounts = await db.query(`
+      select p.proname, count(*)::int as cnt
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public'
+        and p.proname in ('complete_task', 'add_workout', 'add_study_session', 'record_daily_presence', 'create_task', 'deactivate_task')
+      group by p.proname
+    `);
+    for (const row of overloadCounts.rows) {
+      assert.equal(row.cnt, 1, `Expected 1 overload for ${row.proname}, found ${row.cnt}`);
+    }
+
+    // Inspect SECURITY DEFINER functions for pinned search_path and least-privilege grants
+    const fnAudit = await db.query(`
+      select
+        p.proname,
+        p.prosecdef,
+        coalesce(array_to_string(p.proconfig, ','), '') as config,
+        has_function_privilege('anon', p.oid, 'execute') as anon_exec,
+        has_function_privilege('authenticated', p.oid, 'execute') as auth_exec
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public'
+        and p.proname in (
+          'record_daily_presence', 'user_local_date', 'sync_user_timezone',
+          'character_level_for_user', 'is_active_on', 'task_current_streak', 'task_success_rate',
+          'profile_current_streak', 'profile_longest_streak', 'check_and_unlock_achievements',
+          'xp_growth_weekly', 'workout_frequency_weekly', 'habit_consistency_by_weekday',
+          'create_task', 'deactivate_task', 'complete_task', 'add_workout',
+          'add_study_session', 'archive_recent_workout', 'archive_recent_study_session'
+        )
+    `);
+    assert.equal(fnAudit.rows.length, 20);
+    for (const fn of fnAudit.rows) {
+      assert.equal(fn.prosecdef, true, `Expected SECURITY DEFINER on ${fn.proname}`);
+      assert.match(fn.config, /search_path=/i, `Expected pinned search_path on ${fn.proname}`);
+      assert.equal(fn.anon_exec, false, `Expected anon execute revoked on ${fn.proname}`);
+      assert.equal(fn.auth_exec, true, `Expected authenticated execute granted on ${fn.proname}`);
+    }
+
+    // Confirm signup trigger handle_new_user() still seeds a brand-new user cleanly after 0012 revocations
+    const userC = "33333333-3333-4333-8333-333333333333";
+    await db.query(
+      `insert into auth.users (id, email, raw_user_meta_data) values ($1::uuid, 'userc@example.com', '{"display_name":"Hero C"}'::jsonb)`,
+      [userC]
+    );
+    const seededStats = await asUser(db, userC, async () => {
+      const s = await db.query(`select count(*)::int as c from public.stats where user_id = $1::uuid`, [userC]);
+      const t = await db.query(`select count(*)::int as c from public.tasks where user_id = $1::uuid`, [userC]);
+      const p = await db.query(`select timezone from public.profiles where id = $1::uuid`, [userC]);
+      return { stats: s.rows[0].c, tasks: t.rows[0].c, timezone: p.rows[0].timezone };
+    });
+    assert.equal(seededStats.stats, 5);
+    assert.equal(seededStats.tasks, 3);
+    assert.equal(seededStats.timezone, "UTC");
+  });
 });
