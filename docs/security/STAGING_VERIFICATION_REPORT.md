@@ -1,78 +1,157 @@
-# EVOLVR — Phase 4B Supabase Staging Verification & Preflight Report
+# EVOLVR — Phase 4B Supabase Staging Migration & Verification Report
 
-**Branch:** `redesign/pixel-rpg-v1` (checkpoint `cd63304`)  
-**Target Migration Sequence:** `0001`–`0010` (baseline) -> `0011_daily_presence.sql` -> `0012_security_timezone_hardening.sql`  
-**Staging Mutation Status:** **STOPPED BEFORE DATABASE MUTATION (BLOCKED — NO DEDICATED STAGING PROJECT CONFIGURED)**
-
----
-
-## 1. Executive Decision & Target Identification
-
-Under **Phase 4B Section 1 & Section 2**, no migration may be applied without verifying and explicitly confirming a dedicated staging project separate from production, and if no dedicated staging project exists, database mutation must stop and setup instructions must be prepared instead.
-
-### Discovered Linked Configuration (Non-Secret Metadata Only)
-
-| Property | Observed Source | Value |
-| :--- | :--- | :--- |
-| **Project Reference** | `supabase/.temp/project-ref`, `supabase/.temp/linked-project.json`, `.env.local` host | `mwzgrodvsvlbcancsxnd` |
-| **Project Name** | `supabase/.temp/linked-project.json` | `evolr` |
-| **Organization Slug / ID** | `supabase/.temp/linked-project.json` | `kgwqplakseykfqmwcyah` |
-| **Remote Engine Metadata** | `supabase/.temp/{postgres,rest,gotrue}-version` | Postgres `17.6.1.127`, PostgREST `v14.5`, GoTrue `v2.192.0` |
-| **Supabase CLI (`supabase/config.toml`)** | Repository root / PATH | `supabase/config.toml` absent; no `supabase` CLI binary installed globally or in `node_modules` |
-| **Dedicated Staging Project** | `.env*`, `supabase/` | **None configured.** `.env.local` and `supabase/.temp/` point to the single linked `"evolr"` project (`mwzgrodvsvlbcancsxnd`) previously used for live auth checks. |
-| **Current Remote Schema History** | Remote Supabase instance | **Not queried / Not mutated** to avoid connecting to or modifying what may be production without explicit confirmation. |
-
-> [!IMPORTANT]
-> **Confirmation Required:** Because `mwzgrodvsvlbcancsxnd` (`evolr`) is the sole linked Supabase project and may be production, **no migrations were applied, no test users were created on Supabase, and no remote database state was inspected or altered.**
+**Date:** 2026-11-12  
+**Target Project:** `evolvr-staging`  
+**Project Reference:** `ahvpvujvnkngrzincjqv`  
+**Project URL:** `https://ahvpvujvnkngrzincjqv.supabase.co`  
+**Database Host:** `db.ahvpvujvnkngrzincjqv.supabase.co` (PostgreSQL `17.11.0.019`, Region: `ap-southeast-1`)  
+**Worktree:** `D:\Homework\evolvr-staging`  
+**Branch:** `staging/phase4b-verification`  
+**Supabase CLI:** `supabase 3.1.0`  
+**Status:** **MIGRATIONS 0001–0012 SUCCESSFULLY APPLIED & VERIFIED ON STAGING**
 
 ---
 
-## 2. Static & Disposable PostgreSQL Migration Preflight (`0011` & `0012`)
+## 1. Safety Checks & Project Isolation
 
-Before any remote staging run, migrations `0001`–`0012` were audited in full and executed sequentially inside an in-process WebAssembly PostgreSQL engine (`@electric-sql/pglite` with `pgcrypto` and `uuid_ossp` extensions and simulated Supabase `auth` roles/claims).
-
-### 2.1 Dependency & Sequence Verification
-1. **`0001`–`0010` (Baseline):** Provides `ladder_tiers`, core user/progression tables (`profiles`, `stats`, `xp_events`, `tasks`, `task_logs`, `workouts`, `workout_exercises`, `exercise_ranks`, `personal_records`, `study_sessions`, `subject_ranks`, `achievements`, `user_achievements`), math/streak helpers, permissive `0005` policies, signup trigger `handle_new_user()`, initial RPCs (`0007`–`0009`), and `tasks_xp_reward_matches_difficulty` (`0010`).
-2. **`0011_daily_presence.sql`:**
-   - Creates `public.daily_presence` (`unique (user_id, presence_date)`), `idx_daily_presence_user_date`, enables RLS, sets `daily_presence_select_own`, drops `daily_presence_insert_own`, revokes DML from `public`/`anon`/`authenticated`, grants `select` to `authenticated`, and creates `public.record_daily_presence(p_timezone text default 'UTC')` (`SECURITY DEFINER`, `set search_path = public, pg_temp`, `revoke all from public, anon`, `grant execute to authenticated`).
-   - Re-application safety: DDL uses `create table if not exists`, `create index if not exists`, `drop policy if exists`, and `create or replace function`. Verified safe when re-run twice cleanly in PGlite.
-3. **`0012_security_timezone_hardening.sql`:**
-   - Depends on `pg_catalog.pg_timezone_names` (built-in PostgreSQL catalog) and objects created in `0001`–`0010`. Does not depend on `0011` directly except by migration ordering `0011` -> `0012`.
-   - Adds `validate_iana_timezone()`, `user_local_date()`, `sync_user_timezone()`, `normalize_profile_timezone_before_write()` trigger (`trg_profiles_normalize_timezone`, `BEFORE INSERT OR UPDATE OF timezone on public.profiles`), `tasks.completed_at`, `workouts.{xp_awarded, counts_as_action, deleted_at}`, `study_sessions.{xp_awarded, counts_as_action, deleted_at}`, and `public.progression_idempotency(user_id, rpc_name, request_key)`.
-
-### 2.2 Policy, Overload & Privilege Preflight Findings
-- **Permissive `OR` policy cleanup (`0005` -> `0012`):** Verified every `*_insert_own`, `*_update_own`, and `*_delete_own` policy from `0005_rls.sql` is explicitly dropped via `drop policy if exists`, AND table-level `revoke all` + `grant select` (or `grant select, update (display_name, timezone)` on `profiles`) closes DML at both privilege and RLS layers.
-- **Function overload safety:** `0012` explicitly executes `drop function if exists` for old 1-arg `complete_task(uuid)`, 3-arg `add_workout(text, integer, jsonb)`, and 4-arg `add_study_session(text, integer, text[], text)` before creating the updated signatures with optional `p_request_id` and `p_timezone` defaults. Verified via `pg_proc`: exactly `1` overload exists per RPC.
-- **`SECURITY DEFINER` & `search_path` audit:** Verified across all `20` `SECURITY DEFINER` RPCs in `0011` + `0012` via `pg_proc`:
-  - `prosecdef = true` on all `20` functions.
-  - Explicit `search_path` pinned (`public, pg_temp` or `public, pg_catalog, pg_temp`) on all `20` functions.
-  - `has_function_privilege('anon', oid, 'execute') = false` and `has_function_privilege('authenticated', oid, 'execute') = true` on all `20` functions.
-- **Signup trigger compatibility (`0006` + `0012`):** `handle_new_user()` trigger on `auth.users` runs as table/function owner (`postgres`) with `SECURITY DEFINER`, cleanly seeding `profiles`, `stats`, and starter `tasks` for new accounts even after `authenticated` DML grants are revoked; `trg_profiles_normalize_timezone` normalizes `'UTC'` on insert without errors.
-- **Lock & downtime footprint:** `ALTER TABLE ... ADD COLUMN ... DEFAULT ...` is metadata-only on PostgreSQL 17 (`17.6.1.127`); only brief `ACCESS EXCLUSIVE` metadata locks occur during `ALTER TABLE` / `DROP POLICY` / `REVOKE`. Existing `workouts` / `study_sessions` default to `counts_as_action = true` and `deleted_at = null`, preserving historical streaks and `xp_events` untouched.
-- **Re-application idempotency:** Re-running both `0011_daily_presence.sql` and `0012_security_timezone_hardening.sql` a second time succeeded with zero errors in disposable PostgreSQL (`PGlite`). Note: `create_task`/`deactivate_task`/`complete_task`/etc. in `0012` run cleanly under standard Supabase SQL migration runners that track applied migration versions in `supabase_migrations.schema_migrations`.
+Before applying migrations, all safety checks were confirmed:
+1. Current directory verified: `D:\Homework\evolvr-staging`.
+2. Git branch: `staging/phase4b-verification`, untracked files limited to staging-only `supabase/.gitignore` and `supabase/config.toml`.
+3. Supabase CLI version verified: `3.1.0`.
+4. Staging project identity verified: `evolvr-staging` (`ahvpvujvnkngrzincjqv`, `ap-southeast-1`, `ACTIVE_HEALTHY`).
+5. Production project confirmed untouched:
+   - Production project reference: `mwzgrodvsvlbcancsxnd` (`evolr`, `ap-south-1`).
+   - Production worktree `D:\Homework\evolvr` remains on `redesign/pixel-rpg-v1` at `64790eb`.
+   - Production `.env.local` retains `https://mwzgrodvsvlbcancsxnd.supabase.co`.
+   - Zero operations or commands targeted `mwzgrodvsvlbcancsxnd`.
 
 ---
 
-## 3. Dedicated Staging Project Setup Instructions (Action Required Before Execution)
+## 2. Migration Application Record
 
-To complete live Supabase staging verification safely without risking production data:
+Approved command executed:
+```bash
+npx supabase@3.1.0 db push --remote=ahvpvujvnkngrzincjqv --yes
+```
 
-1. **Create a dedicated disposable staging project in Supabase Dashboard** (e.g., `evolvr-staging`, separate from `mwzgrodvsvlbcancsxnd`).
-2. **Install / run Supabase CLI and link strictly to the staging ref:**
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref <STAGING_PROJECT_REF>
-   npx supabase migration list --linked
-   ```
-3. **Confirm baseline migrations (`0001`–`0010`) exist on staging**, then dry-run and apply `0011` followed by `0012`:
-   ```bash
-   # Ensure only 0001-0010 are applied first, OR push 0001-0010 if fresh staging DB:
-   npx supabase db push --dry-run
-   # Apply 0011 first, verify public.daily_presence and record_daily_presence, then apply 0012
-   npx supabase db push --linked
-   ```
-   *(If applying manually in staging SQL Editor instead of CLI: run `0001`–`0010` in order if blank DB -> run `0011_daily_presence.sql` -> verify `public.daily_presence` & `record_daily_presence` -> run `0012_security_timezone_hardening.sql` -> execute `NOTIFY pgrst, 'reload schema';`.)*
-4. **Point local test environment to staging ONLY in an uncommitted `.env.local` (or `.env.staging.local`) with staging URL & staging anon key:**
-   - Never use production service-role credentials.
-   - Create two ordinary test accounts (User A & User B) on staging via standard Supabase Auth signup (`signUp`).
-5. **Confirm staging `<STAGING_PROJECT_REF>` to resume live Phase 4B verification** (real PostgREST exploit checks, concurrent multi-connection idempotency tests, live UI flows, and auth callbacks against staging).
+**Verbatim Execution Log:**
+```
+Target: project evolvr-staging (ahvpvujvnkngrzincjqv) · production
+Initialising login role...
+Confirmed by --yes: Apply 12 migrations on project evolvr-staging (ahvpvujvnkngrzincjqv) · production
+Applying migration 0001_ladder_tiers.sql...
+Applying migration 0002_tables.sql...
+Applying migration 0003_math_functions.sql...
+Applying migration 0004_streaks.sql...
+Applying migration 0005_rls.sql...
+Applying migration 0006_triggers_and_seed.sql...
+Applying migration 0007_rpc_functions.sql...
+Applying migration 0008_ranking_overhaul.sql...
+Applying migration 0009_analytics.sql...
+Applying migration 0010_task_xp_integrity.sql...
+Applying migration 0011_daily_presence.sql...
+Applying migration 0012_security_timezone_hardening.sql...
+{"upToDate":false,"dryRun":false,"migrations":["0001_ladder_tiers.sql","0002_tables.sql","0003_math_functions.sql","0004_streaks.sql","0005_rls.sql","0006_triggers_and_seed.sql","0007_rpc_functions.sql","0008_ranking_overhaul.sql","0009_analytics.sql","0010_task_xp_integrity.sql","0011_daily_presence.sql","0012_security_timezone_hardening.sql"],"seeds":[],"roles":[],"message":"Finished supabase db push.","target":{"kind":"linked","project_ref":"ahvpvujvnkngrzincjqv","project_name":"evolvr-staging","environment":"production"}}
+```
+Exit code: `0`. All 12 migrations applied cleanly in exact numerical order without errors or rollbacks.
+
+---
+
+## 3. Remote Migration History Verification
+
+Command executed:
+```bash
+npx supabase@3.1.0 migration list --remote=ahvpvujvnkngrzincjqv
+```
+
+**Remote Status Output:**
+```json
+{"migrations":[
+  {"local":"0001","remote":"0001","time":"0001"},
+  {"local":"0002","remote":"0002","time":"0002"},
+  {"local":"0003","remote":"0003","time":"0003"},
+  {"local":"0004","remote":"0004","time":"0004"},
+  {"local":"0005","remote":"0005","time":"0005"},
+  {"local":"0006","remote":"0006","time":"0006"},
+  {"local":"0007","remote":"0007","time":"0007"},
+  {"local":"0008","remote":"0008","time":"0008"},
+  {"local":"0009","remote":"0009","time":"0009"},
+  {"local":"0010","remote":"0010","time":"0010"},
+  {"local":"0011","remote":"0011","time":"0011"},
+  {"local":"0012","remote":"0012","time":"0012"}
+],"message":"Migrations listed","target":{"kind":"linked","project_ref":"ahvpvujvnkngrzincjqv","project_name":"evolvr-staging"}}
+```
+All versions `0001` through `0012` are recorded as applied on remote `ahvpvujvnkngrzincjqv`.
+
+---
+
+## 4. Live PostgreSQL Object & Privilege Verification (`ahvpvujvnkngrzincjqv`)
+
+Verified using read-only SQL queries (`npx supabase db query --remote=ahvpvujvnkngrzincjqv --read-only ...`):
+
+### 4.1 Tables & Additive Columns
+- **16 Public Tables:** `achievements`, `daily_presence`, `exercise_ranks`, `ladder_tiers`, `personal_records`, `profiles`, `progression_idempotency`, `stats`, `study_sessions`, `subject_ranks`, `task_logs`, `tasks`, `user_achievements`, `workout_exercises`, `workouts`, `xp_events`.
+- **Additive Columns Verified:**
+  - `tasks.completed_at` (`timestamp with time zone`)
+  - `workouts.xp_awarded` (`integer`), `workouts.counts_as_action` (`boolean`), `workouts.deleted_at` (`timestamp with time zone`)
+  - `study_sessions.xp_awarded` (`integer`), `study_sessions.counts_as_action` (`boolean`), `study_sessions.deleted_at` (`timestamp with time zone`)
+  - `daily_presence` (`id`, `user_id`, `presence_date`, `timezone`, `created_at`)
+  - `progression_idempotency` (`user_id`, `rpc_name`, `request_key`, `response_payload`, `created_at`)
+
+### 4.2 Row-Level Security Policies
+Active policies in `pg_policies` for `public`:
+- `achievements`: `achievements_select_all` (SELECT)
+- `daily_presence`: `daily_presence_select_own` (SELECT, `auth.uid() = user_id`)
+- `exercise_ranks`: `exercise_ranks_select_own` (SELECT)
+- `ladder_tiers`: `ladder_tiers_select_all` (SELECT)
+- `personal_records`: `personal_records_select_own` (SELECT)
+- `profiles`: `profiles_select_own` (SELECT), `profiles_update_own` (UPDATE, `auth.uid() = id`)
+- `progression_idempotency`: RLS enabled, zero client policies (completely inaccessible to clients)
+- `stats`: `stats_select_own` (SELECT)
+- `study_sessions`: `study_sessions_select_own` (SELECT, `deleted_at is null`)
+- `subject_ranks`: `subject_ranks_select_own` (SELECT)
+- `task_logs`: `task_logs_select_own` (SELECT)
+- `tasks`: `tasks_select_own` (SELECT)
+- `user_achievements`: `user_achievements_select_own` (SELECT)
+- `workout_exercises`: `workout_exercises_select_own` (SELECT, `workout.deleted_at is null`)
+- `workouts`: `workouts_select_own` (SELECT, `deleted_at is null`)
+- `xp_events`: `xp_events_select_own` (SELECT)
+*All legacy `0005` INSERT, UPDATE, and DELETE policies on progression/activity tables have been dropped.*
+
+### 4.3 Effective Table & Column Privileges
+Verified via `has_table_privilege()`:
+- `anon`: `SELECT = false`, `INSERT = false`, `UPDATE = false`, `DELETE = false` across all tables.
+- `authenticated`:
+  - `INSERT = false`, `UPDATE = false`, `DELETE = false` across all tables.
+  - `SELECT = true` on user-accessible tables; `SELECT = false` on `progression_idempotency`.
+- `profiles` column grants via `has_column_privilege('authenticated', ...)`:
+  - `id`: `SELECT = true`, `UPDATE = false`
+  - `display_name`: `SELECT = true`, `UPDATE = true`
+  - `timezone`: `SELECT = true`, `UPDATE = true`
+  - `created_at`: `SELECT = true`, `UPDATE = false`
+
+### 4.4 SECURITY DEFINER Functions & Execute Grants
+Verified via `pg_proc` across all 20 RPCs:
+- **Owner:** `postgres` on all 20 functions.
+- **`SECURITY DEFINER`:** `true` on all authoritative write, streak, and analytics RPCs (`validate_iana_timezone` is stable utility, `false`).
+- **`search_path` pinned:** Explicitly set (`public, pg_catalog, pg_temp` or `public, pg_temp`) on all 20 functions.
+- **Function privileges:** `has_function_privilege('anon', oid, 'execute') = false` and `has_function_privilege('authenticated', oid, 'execute') = true` on all 20 functions.
+
+### 4.5 Triggers & Constraints
+- `on_auth_user_created` trigger on `auth.users` calls `public.handle_new_user()` (seeds profile, stats, tasks).
+- `trg_profiles_normalize_timezone` on `public.profiles` calls `public.normalize_profile_timezone_before_write()` (normalizes timezone to IANA / UTC).
+- Constraints:
+  - `daily_presence_user_id_presence_date_key` (unique constraint)
+  - `progression_idempotency_pkey` (primary key on `user_id, rpc_name, request_key`)
+  - `tasks_xp_reward_matches_difficulty` (check constraint)
+
+---
+
+## 5. Next Steps: Authenticated Staging Testing
+
+The staging database is fully prepared and hardened.
+Next phase will execute authenticated security and application testing using ordinary test accounts created via staging Supabase Auth (`ahvpvujvnkngrzincjqv`):
+1. Create ordinary test accounts User A and User B.
+2. Verify direct PostgREST DML exploit blocking under real JWT tokens.
+3. Verify legitimate application operations (task, workout, study logging, undo, and streak tracking).
+4. Verify multi-connection idempotency and timezone handling.

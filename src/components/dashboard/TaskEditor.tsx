@@ -12,8 +12,8 @@ const inputClass =
   "w-full min-h-[44px] rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] px-3 py-2 text-sm text-[var(--rpg-text)] placeholder:text-[var(--rpg-dim)] transition-colors focus:border-[var(--rpg-gold)]/60 focus:outline-none";
 
 const TYPE_OPTIONS: { value: TaskType; label: string; hint: string }[] = [
-  { value: "habit", label: "Habit", hint: "Recurring daily, builds a streak" },
-  { value: "quest", label: "Quest", hint: "One-off or occasional task" },
+  { value: "habit", label: "Daily Habit", hint: "Recurring daily, builds a streak" },
+  { value: "quest", label: "One-Time Quest", hint: "Completed once, permanently cleared" },
 ];
 
 const DIFFICULTY_OPTIONS: { value: Difficulty; label: string }[] = [
@@ -74,7 +74,11 @@ export function TaskEditor({
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title={defaultType === "habit" ? "New habit" : "New quest"}>
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title={type === "habit" ? "New daily habit" : "New one-time quest"}
+    >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
           <label
@@ -219,7 +223,7 @@ export function TaskEditor({
             disabled={saving}
             className="min-h-[44px] rounded-lg border border-[var(--rpg-gold)]/50 bg-[var(--rpg-gold)] px-4 py-2 text-sm font-bold text-[var(--rpg-bg-deep)] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] disabled:opacity-50"
           >
-            {saving ? "Saving..." : defaultType === "habit" ? "Add habit" : "Add quest"}
+            {saving ? "Saving..." : type === "habit" ? "Add habit" : "Add quest"}
           </button>
         </div>
       </form>

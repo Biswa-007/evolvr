@@ -23,7 +23,23 @@ const DIFFICULTY_LABEL: Record<Task["difficulty"], string> = {
   major: "EPIC",
 };
 
-export function QuestCard({ task }: { task: Task }) {
+function formatShortDate(iso?: string | null): string | null {
+  if (!iso) return null;
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return null;
+  return new Date(parsed).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function QuestCard({
+  task,
+  compact = false,
+}: {
+  task: Task;
+  compact?: boolean;
+}) {
   const completeTask = useEvolvrStore((s) => s.completeTask);
   const removeTask = useEvolvrStore((s) => s.removeTask);
   const ref = useRef<HTMLButtonElement>(null);
@@ -34,8 +50,13 @@ export function QuestCard({ task }: { task: Task }) {
   const [completing, setCompleting] = useState(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
 
+  const isOneTimeCompleted = task.type === "quest" && Boolean(task.completedAt);
+  const isCompleted = isOneTimeCompleted || task.completedToday;
+  const completedDateLabel = formatShortDate(task.completedAt);
+  const createdDateLabel = formatShortDate(task.createdAt);
+
   async function handleComplete() {
-    if (task.completedToday || completing) return;
+    if (isCompleted || completing) return;
     setCompleting(true);
     setCompletionError(null);
 
@@ -62,9 +83,10 @@ export function QuestCard({ task }: { task: Task }) {
   return (
     <div
       className={cn(
-        "group flex flex-col gap-2 rounded-md border px-3 py-3 transition-colors sm:px-4",
-        task.completedToday
-          ? "border-[var(--status-success)]/30 bg-[var(--rpg-inset)]/85"
+        "group flex flex-col gap-2 rounded-md border transition-colors",
+        compact ? "px-3 py-2.5" : "px-3.5 py-3 sm:px-4",
+        isCompleted
+          ? "border-[var(--status-success)]/30 bg-[var(--rpg-inset)]/80"
           : "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)] hover:border-[var(--rpg-gold)]/45 hover:bg-[var(--rpg-panel-raised)]/90"
       )}
     >
@@ -73,16 +95,17 @@ export function QuestCard({ task }: { task: Task }) {
           ref={ref}
           type="button"
           onClick={handleComplete}
-          aria-label={task.completedToday ? `${task.title} completed` : `Complete ${task.title}`}
-          disabled={task.completedToday || completing}
+          aria-label={isCompleted ? `${task.title} completed` : `Complete ${task.title}`}
+          disabled={isCompleted || completing}
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-md border transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]",
-            task.completedToday
-              ? "border-[var(--status-success)]/50 bg-[var(--status-success)]/15 text-[var(--status-success)]"
+            "flex shrink-0 items-center justify-center rounded-md border transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)]",
+            compact ? "h-10 w-10" : "h-11 w-11",
+            isCompleted
+              ? "cursor-default border-[var(--status-success)]/50 bg-[var(--status-success)]/15 text-[var(--status-success)]"
               : "border-[var(--rpg-border)] bg-[var(--rpg-bg-deep)] text-[var(--rpg-dim)] hover:border-[var(--rpg-gold)]/70 hover:text-[var(--rpg-gold)] disabled:opacity-60"
           )}
         >
-          {task.completedToday ? (
+          {isCompleted ? (
             <Check size={17} aria-hidden="true" />
           ) : completing ? (
             <Loader2 size={16} className="animate-spin text-[var(--rpg-gold)]" aria-hidden="true" />
@@ -99,24 +122,24 @@ export function QuestCard({ task }: { task: Task }) {
         </button>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <p
               className={cn(
                 "truncate text-xs font-semibold sm:text-sm",
-                task.completedToday ? "text-[var(--rpg-muted)]" : "text-[var(--rpg-text)]"
+                isCompleted ? "text-[var(--rpg-muted)]" : "text-[var(--rpg-text)]"
               )}
             >
               {task.title}
             </p>
-            {task.completedToday && (
+            {isCompleted && (
               <span className="hidden shrink-0 rounded border border-[var(--status-success)]/35 bg-[var(--status-success)]/12 px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase text-[var(--status-success)] sm:inline-block">
-                Cleared
+                {isOneTimeCompleted ? "Completed" : "Cleared"}
               </span>
             )}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span
-              className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase"
+              className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase"
               style={{ color }}
             >
               <PixelIcon name={STAT_PIXEL_ICON[task.statType]} size={13} />
@@ -138,9 +161,22 @@ export function QuestCard({ task }: { task: Task }) {
               ))}
             </span>
             {task.type === "habit" && task.streak !== undefined && (
-              <span className="flex items-center gap-0.5 text-[10px] font-semibold text-[var(--rpg-gold)]">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[var(--rpg-gold)]">
                 <Flame size={11} aria-hidden="true" />
-                {task.streak}
+                {task.streak}d
+              </span>
+            )}
+            {!compact && task.type === "quest" && isOneTimeCompleted && completedDateLabel && (
+              <span
+                className="text-[10px] font-medium text-[var(--status-success)]"
+                suppressHydrationWarning
+              >
+                Done {completedDateLabel}
+              </span>
+            )}
+            {!compact && task.type === "quest" && !isOneTimeCompleted && createdDateLabel && (
+              <span className="text-[10px] text-[var(--rpg-dim)]" suppressHydrationWarning>
+                Added {createdDateLabel}
               </span>
             )}
           </div>
@@ -148,8 +184,8 @@ export function QuestCard({ task }: { task: Task }) {
 
         <span
           className={cn(
-            "font-mono-tabular inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold",
-            task.completedToday
+            "font-mono-tabular inline-flex min-w-[82px] shrink-0 items-center justify-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold",
+            isCompleted
               ? "border-[var(--status-success)]/35 bg-[var(--status-success)]/10 text-[var(--status-success)]"
               : "border-[var(--rpg-gold)]/35 bg-[var(--rpg-gold)]/12 text-[var(--rpg-gold)]"
           )}
@@ -158,33 +194,34 @@ export function QuestCard({ task }: { task: Task }) {
           +{task.xpReward} XP
         </span>
 
-        {confirmingDelete ? (
-          <div className="flex shrink-0 items-center gap-1">
+        {!compact && !isOneTimeCompleted &&
+          (confirmingDelete ? (
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => removeTask(task.id)}
+                className="min-h-[36px] rounded px-2 py-1 text-[11px] font-semibold text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)]"
+              >
+                Remove
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                className="min-h-[36px] rounded px-2 py-1 text-[11px] text-[var(--rpg-muted)] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)]"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => removeTask(task.id)}
-              className="min-h-[36px] rounded px-2 py-1 text-[11px] font-semibold text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)]"
+              onClick={() => setConfirmingDelete(true)}
+              className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-md text-[var(--rpg-dim)] opacity-100 transition-opacity hover:text-[var(--status-danger)] focus:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)] sm:opacity-0 sm:group-hover:opacity-100"
+              aria-label={`Remove ${task.title}`}
             >
-              Remove
+              <X size={14} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              className="min-h-[36px] rounded px-2 py-1 text-[11px] text-[var(--rpg-muted)] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)]"
-            >
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-md text-[var(--rpg-dim)] opacity-100 transition-opacity hover:text-[var(--status-danger)] focus:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--rpg-gold)] sm:opacity-0 sm:group-hover:opacity-100"
-            aria-label={`Remove ${task.title}`}
-          >
-            <X size={14} aria-hidden="true" />
-          </button>
-        )}
+          ))}
       </div>
 
       {completionError && (

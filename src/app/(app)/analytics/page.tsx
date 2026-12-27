@@ -15,18 +15,18 @@ import {
 } from "recharts";
 import { ArrowUpRight, Flame, Info, ShieldCheck, Target, Trophy } from "lucide-react";
 import { useEvolvrStore } from "@/lib/store";
-import { BuildRadar } from "@/components/progress/BuildRadar";
+import { CharacterStatSigil } from "@/components/progress/CharacterStatSigil";
 import { JourneyHeatmap } from "@/components/progress/JourneyHeatmap";
 import { addDaysToDateKey, todayLocalDateKey } from "@/lib/date-keys";
-import { subtractRecentXp } from "@/lib/character-model";
+import { projectLegacyEventsToCoreAttributes } from "@/lib/core-attributes";
 import {
+  fetchEnrichedXpEvents,
   fetchHabitConsistencyByWeekday,
   fetchWorkoutFrequencyWeekly,
   fetchXpGrowthWeekly,
 } from "@/lib/supabase/queries";
 import type { WeeklyPoint } from "@/lib/supabase/queries";
 import type { JourneyDay, PresenceMetrics } from "@/lib/supabase/journey";
-import type { StatType } from "@/lib/types";
 
 const tooltipStyle = {
   background: "var(--rpg-panel)",
@@ -87,6 +87,17 @@ export default function AnalyticsPage() {
   const [habitConsistency, setHabitConsistency] = useState<{ day: string; pct: number }[] | null>(
     null,
   );
+  const [ledgerEvents, setLedgerEvents] = useState<
+    | {
+        id: string;
+        statType: string;
+        amount: number;
+        sourceType: "task" | "workout" | "study" | "adjustment";
+        sourceTitle: string;
+        createdAt: string;
+      }[]
+    | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleDaysLoaded = useCallback((days: JourneyDay[], year: number) => {
@@ -102,12 +113,14 @@ export default function AnalyticsPage() {
       fetchXpGrowthWeekly(8),
       fetchWorkoutFrequencyWeekly(6),
       fetchHabitConsistencyByWeekday(28),
+      fetchEnrichedXpEvents().catch(() => null),
     ])
-      .then(([xp, workouts, habits]) => {
+      .then(([xp, workouts, habits, enriched]) => {
         if (cancelled) return;
         setXpGrowth(xp);
         setWorkoutFrequency(workouts);
         setHabitConsistency(habits);
+        if (enriched) setLedgerEvents(enriched);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -131,19 +144,14 @@ export default function AnalyticsPage() {
   const consistencyPct =
     windowSize > 0 ? Math.round((activeDaysInWindow / windowSize) * 100) : null;
 
-  const previousStats = useMemo(() => {
-    if (daysInWindow.length === 0) return undefined;
-    const recentByStat = daysInWindow.reduce<Record<StatType, number>>(
-      (totals, day) => {
-        (Object.keys(totals) as StatType[]).forEach((key) => {
-          totals[key] += day.byStat[key] ?? 0;
-        });
-        return totals;
-      },
-      { strength: 0, endurance: 0, discipline: 0, physique: 0, recovery: 0 },
-    );
-    return subtractRecentXp(stats, recentByStat);
-  }, [daysInWindow, stats]);
+  const projectedBuild = useMemo(
+    () =>
+      projectLegacyEventsToCoreAttributes(ledgerEvents ?? [], {
+        physique: stats.physique?.xp ?? 0,
+        recovery: stats.recovery?.xp ?? 0,
+      }),
+    [ledgerEvents, stats.physique?.xp, stats.recovery?.xp],
+  );
 
   const xpGrowthData = useMemo(
     () =>
@@ -220,8 +228,8 @@ export default function AnalyticsPage() {
       <JourneyHeatmap onPresenceMetrics={setPresence} onDaysLoaded={handleDaysLoaded} />
 
       {/* Streaks & Consistency + Character Build Radar */}
-      <div className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
-        <section className="rpg-panel p-4 sm:p-5">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <section className="rpg-panel min-w-0 p-4 sm:p-5">
           <div className="mb-4 flex items-center gap-2">
             <Flame size={17} className="text-[var(--rpg-gold)]" />
             <h2 className="font-display text-sm font-bold text-[var(--rpg-text)]">
@@ -308,8 +316,8 @@ export default function AnalyticsPage() {
           )}
         </section>
 
-        <section className="rpg-panel p-4 sm:p-5">
-          <div className="mb-2 flex items-center justify-between gap-3">
+        <section className="rpg-panel min-w-0 p-4 sm:p-5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Target size={17} className="text-[var(--rpg-gold)]" />
               <h2 className="font-display text-sm font-bold text-[var(--rpg-text)]">
@@ -321,7 +329,15 @@ export default function AnalyticsPage() {
             </span>
           </div>
 
-          <BuildRadar stats={stats} previousStats={previousStats} />
+          <CharacterStatSigil
+            totals={projectedBuild.totals}
+            previousTotals={
+              ledgerEvents && projectedBuild.hasHistoricalBaseline
+                ? projectedBuild.previousTotals
+                : undefined
+            }
+            compact
+          />
 
           <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[var(--rpg-border-muted)] pt-3 text-[11px] text-[var(--rpg-muted)] sm:grid-cols-2">
             <span className="flex items-center gap-1.5">

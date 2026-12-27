@@ -29,11 +29,25 @@ export function BuildRadar({
     onSelectStat?.(stat);
   };
 
-  const size = compact ? 260 : 340;
+  const size = compact ? 320 : 380;
   const center = size / 2;
-  const radius = size * (compact ? 0.29 : 0.31);
+  const radius = size * (compact ? 0.25 : 0.26);
+  const labelOffset = compact ? 20 : 24;
   const angleAt = (index: number) =>
     -Math.PI / 2 + (index * Math.PI * 2) / CHARACTER_STAT_ORDER.length;
+
+  const getLabelPlacement = (index: number) => {
+    const angle = angleAt(index);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const x = center + cos * (radius + labelOffset);
+    const y = center + sin * (radius + labelOffset);
+    const textAnchor: "start" | "middle" | "end" =
+      cos > 0.25 ? "start" : cos < -0.25 ? "end" : "middle";
+    const dominantBaseline: "auto" | "middle" | "hanging" =
+      sin < -0.7 ? "auto" : sin > 0.7 ? "hanging" : "middle";
+    return { x, y, textAnchor, dominantBaseline };
+  };
 
   const levels = CHARACTER_STAT_ORDER.map((key) => levelFromXp(stats[key].xp).level);
   const previousLevels = previousStats
@@ -79,10 +93,10 @@ export function BuildRadar({
         })();
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex w-full min-w-0 flex-col items-center">
       <svg
         viewBox={`0 0 ${size} ${size}`}
-        className="w-full max-w-[340px] overflow-visible"
+        className="w-full max-w-[380px] overflow-hidden"
         role="img"
         aria-label={
           previousLevels
@@ -106,8 +120,7 @@ export function BuildRadar({
         {CHARACTER_STAT_ORDER.map((key, index) => {
           const x = center + Math.cos(angleAt(index)) * radius;
           const y = center + Math.sin(angleAt(index)) * radius;
-          const labelX = center + Math.cos(angleAt(index)) * (radius + (compact ? 22 : 28));
-          const labelY = center + Math.sin(angleAt(index)) * (radius + (compact ? 22 : 28));
+          const label = getLabelPlacement(index);
           const active = key === selectedStat;
 
           return (
@@ -143,26 +156,27 @@ export function BuildRadar({
                 strokeWidth={active ? 1.6 : 1}
               />
               <circle
-                cx={labelX}
-                cy={labelY}
-                r={compact ? 18 : 22}
+                cx={x}
+                cy={y}
+                r={12}
                 fill="none"
                 stroke="var(--rpg-gold)"
                 strokeWidth="1.5"
                 className="sigil-focus opacity-0 transition-opacity"
               />
               <text
-                x={labelX}
-                y={labelY}
-                fill={STAT_COLORS[key]}
-                fontSize={compact ? 9 : 10}
+                x={label.x}
+                y={label.y}
+                fill={active ? "var(--rpg-text)" : STAT_COLORS[key]}
+                fontSize={compact ? 11 : 12}
                 fontWeight="700"
-                textAnchor="middle"
-                dominantBaseline="middle"
+                letterSpacing="0.04em"
+                textAnchor={label.textAnchor}
+                dominantBaseline={label.dominantBaseline}
               >
                 {STAT_LABELS[key].toUpperCase()}
               </text>
-              <circle cx={labelX} cy={labelY} r={compact ? 18 : 22} fill="transparent" />
+              <circle cx={x} cy={y} r={20} fill="transparent" />
             </g>
           );
         })}
@@ -240,7 +254,7 @@ export function BuildRadar({
       </div>
 
       {/* Attribute selector buttons */}
-      <div className="mt-3 grid w-full grid-cols-2 gap-1.5 sm:grid-cols-5">
+      <div className="mt-3 grid w-full grid-cols-[repeat(auto-fit,minmax(108px,1fr))] gap-1.5">
         {CHARACTER_STAT_ORDER.map((key) => {
           const active = selectedStat === key;
           return (
@@ -249,17 +263,20 @@ export function BuildRadar({
               type="button"
               onClick={() => selectStat(key)}
               aria-pressed={active}
-              className={`flex min-h-[44px] flex-col justify-center rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] ${
+              className={`flex min-h-[44px] min-w-0 flex-col justify-center rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rpg-gold)] ${
                 active
                   ? "border-[var(--rpg-gold)]/55 bg-[var(--rpg-gold)]/10"
                   : "border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]/70 hover:border-[var(--rpg-border)]"
               }`}
             >
-              <span className="flex items-center gap-1 text-[10px] font-bold" style={{ color: STAT_COLORS[key] }}>
-                <PixelIcon name={STAT_PIXEL_ICON[key]} size={12} />
-                {STAT_LABELS[key]}
+              <span
+                className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold"
+                style={{ color: STAT_COLORS[key] }}
+              >
+                <PixelIcon name={STAT_PIXEL_ICON[key]} size={13} />
+                <span className="truncate">{STAT_LABELS[key]}</span>
               </span>
-              <span className="font-mono-tabular text-xs font-semibold text-[var(--rpg-text)]">
+              <span className="font-mono-tabular mt-0.5 text-xs font-semibold text-[var(--rpg-text)]">
                 Lv {levelFromXp(stats[key].xp).level}
               </span>
             </button>
@@ -268,19 +285,22 @@ export function BuildRadar({
       </div>
 
       {/* Selected attribute summary */}
-      <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]/80 px-3.5 py-2.5">
-        <div className="flex items-center gap-2.5">
+      <div className="mt-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-[var(--rpg-border-muted)] bg-[var(--rpg-inset)]/80 px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <PixelIcon name={STAT_PIXEL_ICON[selectedStat]} size={20} />
-          <div>
+          <div className="min-w-0">
             <p className="text-[10px] font-semibold tracking-wider uppercase text-[var(--rpg-dim)]">
               Selected attribute
             </p>
-            <p className="text-xs font-semibold" style={{ color: STAT_COLORS[selectedStat] }}>
+            <p
+              className="truncate text-xs font-semibold"
+              style={{ color: STAT_COLORS[selectedStat] }}
+            >
               {STAT_LABELS[selectedStat]} · Level {selectedLevel}
             </p>
           </div>
         </div>
-        <div className="text-right">
+        <div className="shrink-0 text-right">
           <p className="font-mono-tabular text-xs font-semibold text-[var(--rpg-text)]">
             {delta === null
               ? "—"

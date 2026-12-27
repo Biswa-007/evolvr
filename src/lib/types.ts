@@ -40,6 +40,8 @@ export interface Task {
   streak?: number;
   successRate?: number;
   completedToday: boolean;
+  createdAt?: string;
+  completedAt?: string | null;
 }
 
 export interface ExerciseSet {

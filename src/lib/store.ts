@@ -272,7 +272,7 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
   completeTask: async (taskId, origin) => {
     const state = get();
     const task = state.tasks.find((t) => t.id === taskId);
-    if (!task || task.completedToday) return false;
+    if (!task || task.completedToday || (task.type === "quest" && Boolean(task.completedAt))) return false;
 
     const supabase = createClient();
     let data: unknown;
@@ -295,7 +295,12 @@ export const useEvolvrStore = create<EvolvrState>((set, get) => ({
 
     const updatedTasks = state.tasks.map((t) =>
       t.id === taskId
-        ? { ...t, completedToday: true, streak: t.type === "habit" ? (t.streak ?? 0) + 1 : t.streak }
+        ? {
+            ...t,
+            completedToday: true,
+            completedAt: t.type === "quest" ? new Date().toISOString() : t.completedAt,
+            streak: t.type === "habit" ? (t.streak ?? 0) + 1 : t.streak,
+          }
         : t
     );
 
