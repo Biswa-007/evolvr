@@ -13,9 +13,10 @@
   - Because Character Level is the **floor of the average of all 5 stat levels**, reaching Character Level 50 requires ~`689,513` XP in *every single stat* (`3,447,565` total XP!). At `250 XP/day`, that is **`13,790` days (37.8 years)**.
   - Meanwhile, early character levels take disproportionately long if a user focuses on gym + study + habits (`0` XP in unused stats drags down `floor(avg)`).
 
-### 1.2 Phase 1 Planning Stub (`src/lib/core-attributes.ts`)
-- Formula: $\Delta_{\text{global}}(L) = 100 + 25(L - 1)$ over total Core XP.
-- **Assessment:** Solves the `38-year` deadlock and gives crisp early feedback (`L5 = 550 XP`, `L10 = 1,800 XP`), **but** linear growth flattens too aggressively after Level 20 (`L50` only costs `1,325 XP` vs `L25 = 700 XP` — meaning a consistent user hits `Ascended Alpha` in ~4.5 months, compressing the endgame). No separate Attribute Level curve is defined in `core-attributes.ts`.
+### 1.2 Phase 1 Planning Stub (`src/lib/core-attributes.ts` — historical; updated in pre-PR audit)
+- Original Phase 1 formula: $\Delta_{\text{global}}(L) = 100 + 25(L - 1)$ over total Core XP.
+- **Assessment:** Solves the `38-year` deadlock and gives crisp early feedback (`L5 = 550 XP`, `L10 = 1,800 XP`), **but** linear growth flattens too aggressively after Level 20 (`L50` only costs `1,325 XP` vs `L25 = 700 XP` — meaning a consistent user hits `Ascended Alpha` in ~4.5 months, compressing the endgame).
+- **Pre-PR Audit Update:** `src/lib/core-attributes.ts` (`coreGlobalXpForNextLevel`) has been updated on `redesign/pixel-rpg-v2-final` to match the quadratic formula in Section 2 and `0013_core_attributes_ledger.sql`, with parity verified at levels `1, 5, 10, 25, 50, 51`. The visible global level in the live app still uses legacy `xp-engine.ts` / `public.character_level_for_user()` until canonical backend cutover (`0014`).
 
 ---
 

@@ -97,6 +97,6 @@ When ready to implement the additive core-attribute backend in a future migratio
    - Update only inside the same transaction as `core_attribute_xp_events` inserts, alongside a reconciliation view/check (`sum(xp_amount) = aggregate.xp`).
 4. **Task & activity integration:**
    - Add nullable `core_attribute_key text check (core_attribute_key in (...))` to `public.tasks` while retaining `stat_type` during the compatibility transition.
-   - Mirror `allocateCoreAttributeXp()` (largest-remainder integer split) and `coreGlobalXpForNextLevel(level) = 100 + 25 * (level - 1)` in SQL functions so client display and PostgreSQL remain in lockstep.
+   - Mirror `allocateCoreAttributeXp()` (largest-remainder integer split) and the quadratic dual-curve formulas (`coreGlobalXpForNextLevel(level) = round(100 + 35 * d + 1.5 * d^2)`, `coreAttributeXpForNextLevel(level) = round(60 + 20 * d + 0.8 * d^2)`, where `d = level - 1`) in SQL functions (see `0013_core_attributes_ledger.sql`) so client display and PostgreSQL remain in lockstep.
 5. **Activity expansion (`0013+`):**
    - Add dedicated tables/RPCs for cardio (`run` / `walk` / `cycle`), sports (`sport` -> 70% DEX / 30% END), and weekly user-configured targets (`weekly_targets`), computing progress strictly from recorded database rows.

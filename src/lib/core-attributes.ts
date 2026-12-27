@@ -120,14 +120,17 @@ export function allocateCoreAttributeXp(
 }
 
 /**
- * Planned global level curve: XP needed to advance from `level` to `level + 1`
- * equals `100 + 25 * (level - 1)`.
+ * Canonical global level curve (matching `LEVEL_AND_RANK_DESIGN.md` and
+ * `supabase/migrations/0013_core_attributes_ledger.sql`):
+ * XP needed to advance from `level` to `level + 1` equals
+ * `round(100 + 35 * d + 1.5 * d^2)` where `d = level - 1`.
  */
 export function coreGlobalXpForNextLevel(level: number): number {
   if (!Number.isInteger(level) || level < 1) {
     throw new RangeError(`level must be an integer >= 1, received ${String(level)}`);
   }
-  return 100 + 25 * (level - 1);
+  const d = level - 1;
+  return Math.round(100 + 35 * d + 1.5 * d * d);
 }
 
 /** Derives global level and progress within that level from total core XP. */

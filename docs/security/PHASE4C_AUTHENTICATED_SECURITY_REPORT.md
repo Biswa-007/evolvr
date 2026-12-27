@@ -1,21 +1,24 @@
 # EVOLVR — Phase 4C Authenticated Security & Application Verification Report
 
+> [!NOTE]
+> **Historical Report (Redacted for Public Visibility):** This report captures the Phase 4C live authenticated staging test run (`36 Passed / 0 Failed` automated checks recorded below). Private project references, hostnames, emails, and UUIDs have been redacted. The raw runner (`staging-live.mjs`) and JSON output are intentionally excluded from public branches. For the reconciled pre-PR audit status (including Phase 5C local/PGlite and browser verification status), see [`docs/release/PRE_PR_FINAL_AUDIT.md`](../release/PRE_PR_FINAL_AUDIT.md).
+
 **Date:** 2026-11-12  
 **Target Environment:** Dedicated Staging Supabase Project (`evolvr-staging`)  
-**Project Reference:** `ahvpvujvnkngrzincjqv`  
-**Project URL:** `https://ahvpvujvnkngrzincjqv.supabase.co`  
-**Database Host:** `db.ahvpvujvnkngrzincjqv.supabase.co` (PostgreSQL `17.11.0.019`, Region: `ap-southeast-1`)  
-**Worktree:** `D:\Homework\evolvr-staging`  
+**Project Reference:** `<STAGING_PROJECT_REF>`  
+**Project URL:** `https://<STAGING_PROJECT_REF>.supabase.co`  
+**Database Host:** `db.<STAGING_PROJECT_REF>.supabase.co` (PostgreSQL `17.11.0.019`, Region: `ap-southeast-1`)  
+**Workspace:** Windows staging workspace  
 **Branch:** `staging/phase4b-verification`  
 **Supabase CLI:** `3.1.0`  
 **Test Client:** `@supabase/supabase-js` v2.95.3 (Standard Authenticated Sessions)  
-**Production Isolation:** Production project `mwzgrodvsvlbcancsxnd` (`evolr`, `ap-south-1`) confirmed 100% untouched.
+**Production Isolation:** Production project `<PRODUCTION_PROJECT_REF>` (`ap-south-1`) confirmed 100% untouched.
 
 ---
 
 ## 1. Executive Summary
 
-Phase 4C live authenticated security and application verification was successfully executed against the dedicated staging Supabase environment (`ahvpvujvnkngrzincjqv`). 
+Phase 4C live authenticated security and application verification was successfully executed against the dedicated staging Supabase environment (`<STAGING_PROJECT_REF>`). 
 
 All tests were performed using **ordinary authenticated user sessions** issued by the live GoTrue service, without using service-role keys or simulated privileges. 
 
@@ -34,7 +37,7 @@ All tests were performed using **ordinary authenticated user sessions** issued b
 
 ## 2. Test Account Configuration & Isolation
 
-Two dedicated ordinary test accounts were provisioned in project `ahvpvujvnkngrzincjqv`:
+Two dedicated ordinary test accounts were provisioned in project `<STAGING_PROJECT_REF>`:
 
 | Attribute | User A | User B |
 | :--- | :--- | :--- |
@@ -154,7 +157,7 @@ All progression mutations were tested through the exposed `SECURITY DEFINER` fun
 
 ## 8. Static Verification & Production Build (Section 10)
 
-Commands executed in `D:\Homework\evolvr-staging`:
+Commands executed in `<STAGING_WORKSPACE>`:
 
 1. **Unit & PGlite Database Test Suite:**
    ```bash
@@ -181,11 +184,11 @@ Commands executed in `D:\Homework\evolvr-staging`:
 
 ## 9. Staging Live Security Suite Execution Record
 
-The automated test runner (`tests/evolvr-redesign/staging-live.mjs`) was executed against `https://ahvpvujvnkngrzincjqv.supabase.co`:
+The automated test runner (`tests/evolvr-redesign/staging-live.mjs`) was executed against `https://<STAGING_PROJECT_REF>.supabase.co`:
 
 ```
 === EVOLVR PHASE 4C: STAGING AUTHENTICATED SECURITY TEST RUNNER ===
-Target Project URL: https://ahvpvujvnkngrzincjqv.supabase.co
+Target Project URL: https://<STAGING_PROJECT_REF>.supabase.co
 Authenticated User A: <REDACTED_USER_A_UUID> <REDACTED_TEST_USER_A_EMAIL>
 Authenticated User B: <REDACTED_USER_B_UUID> <REDACTED_TEST_USER_B_EMAIL>
 [PASS] SEC-AUTH-01: Dual User Ordinary Authentication
@@ -235,4 +238,4 @@ TEST RUN COMPLETE: 36 Passed / 0 Failed (100% Success)
 ## 10. Remaining Limitations & Recommendations
 
 1. **SMTP Rate Limits:** Default Supabase hosted GoTrue allows 3 emails/hour on free tiers. For production, configure custom SMTP (e.g. Resend, SendGrid) to support high user onboarding volume.
-2. **Next Steps:** Proceed to Phase 5 (Production Deployment Plan & Preflight). Do not merge `staging/phase4b-verification` into `main` or touch production project `mwzgrodvsvlbcancsxnd` until formal production release authorization.
+2. **Next Steps:** Proceed to Phase 5 (Production Deployment Plan & Preflight). Do not merge `staging/phase4b-verification` into `main` or touch production project `<PRODUCTION_PROJECT_REF>` until formal production release authorization.

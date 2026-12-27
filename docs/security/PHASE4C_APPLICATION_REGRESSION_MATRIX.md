@@ -1,13 +1,21 @@
 # EVOLVR — Phase 4C Application & Security Regression Matrix
 
+> [!IMPORTANT]
+> **Reconciliation Note (Pre-PR Final Audit):**
+> - The summary table below reports `53/53 PASS` from the original Phase 4C write-up. However, this file contains **48 detailed rows** (Sections `2.1`–`2.9`); the `5` `Interactive Application UI (localhost:3000)` items listed in the summary table have no corresponding detailed evidence section in this repository.
+> - The verbatim live staging script transcript in [`PHASE4C_AUTHENTICATED_SECURITY_REPORT.md`](./PHASE4C_AUTHENTICATED_SECURITY_REPORT.md) records **`36 Passed / 0 Failed`**. The runner (`staging-live.mjs`) and its JSON output are held only on the unpushed local staging branch (not committed here) to avoid publishing test account identifiers.
+> - `BUILD-01` below reflects the Phase 4C snapshot (`40/40`). Later Phase 5C tests increased the suite to **`43/43`** (before pre-PR parity additions).
+> - Phase 5C browser visual/screenshot verification remains **`NOT TESTED`** (see [`CHARACTER_VISUAL_QA.md`](../character/CHARACTER_VISUAL_QA.md)).
+> - Private project refs/hostnames have been redacted for public repository visibility. See [`docs/release/PRE_PR_FINAL_AUDIT.md`](../release/PRE_PR_FINAL_AUDIT.md) for the authoritative release status.
+
 **Verification Date:** 2026-11-12  
 **Target Environment:** Dedicated Staging Supabase (`evolvr-staging`)  
-**Project Reference:** `ahvpvujvnkngrzincjqv`  
-**Database Host:** `db.ahvpvujvnkngrzincjqv.supabase.co` (PostgreSQL `17.11.0.019`, Region: `ap-southeast-1`)  
-**Worktree:** `D:\Homework\evolvr-staging`  
+**Project Reference:** `<STAGING_PROJECT_REF>`  
+**Database Host:** `db.<STAGING_PROJECT_REF>.supabase.co` (PostgreSQL `17.11.0.019`, Region: `ap-southeast-1`)  
+**Workspace:** Windows staging workspace  
 **Git Branch:** `staging/phase4b-verification`  
 **Test Client:** `@supabase/supabase-js` v2.95.3 (Ordinary Authenticated JWT Sessions)  
-**Production Isolation:** Production project `mwzgrodvsvlbcancsxnd` remained 100% untouched.
+**Production Isolation:** Production project `<PRODUCTION_PROJECT_REF>` remained 100% untouched.
 
 ---
 
@@ -131,4 +139,4 @@
 * **Core RPG Security:** **PASS** — Both User A and User B are strictly prevented from modifying authoritative tables (`stats`, `xp_events`, `tasks`, `workouts`, `study_sessions`, `user_achievements`) directly.
 * **Server-Authoritative Progression:** **PASS** — All XP, stat advancement, rank progression, and achievements occur exclusively through validated `SECURITY DEFINER` RPCs.
 * **Cross-User Isolation:** **PASS** — Zero cross-user read or write leaks observed under real Supabase client sessions.
-* **Production Protection:** **PASS** — Zero modifications made to production project `mwzgrodvsvlbcancsxnd`.
+* **Production Protection:** **PASS** — Zero modifications made to production project `<PRODUCTION_PROJECT_REF>`.

@@ -1,7 +1,7 @@
 # EVOLVR — Phase 5C Character Visual QA
 
 > **Status:** `STATICALLY VERIFIED` / `BROWSER SCREENSHOTS NOT VERIFIED`  
-> **Staging Host:** `ahvpvujvnkngrzincjqv.supabase.co` (`http://localhost:3001`)  
+> **Staging Host:** `<STAGING_PROJECT_REF>.supabase.co` (`http://localhost:3001`)  
 > **Verification Date:** 2026-12-27
 
 ---

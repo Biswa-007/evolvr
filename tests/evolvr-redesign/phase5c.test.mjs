@@ -7,6 +7,8 @@ import { PGlite } from "@electric-sql/pglite";
 
 const {
   CORE_ATTRIBUTE_KEYS,
+  coreGlobalXpForNextLevel,
+  coreGlobalLevelFromXp,
   coreAttributeXpForNextLevel,
   coreAttributeLevelFromXp,
   projectLegacyEventsToCoreAttributes,
@@ -206,10 +208,32 @@ test("0013_core_attributes_ledger.sql enforces RLS, idempotent backfill, and SQL
   const rbCheck = await db.query(`select count(*)::int as cnt from public.core_attribute_xp_events where event_key = 'rollback-test';`);
   assert.equal(rbCheck.rows[0].cnt, 0, "rolled-back event must not persist");
 
-  // Verify SQL dual-curve parity
-  const parityRes = await db.query(`select public.core_attribute_xp_for_level(10) as l10, public.core_global_xp_for_level(10) as g10;`);
-  assert.equal(Number(parityRes.rows[0].l10), coreAttributeXpForNextLevel(10));
-  assert.equal(Number(parityRes.rows[0].g10), 537);
+  // Verify SQL <-> TS dual-curve parity across levels 1, 5, 10, 25, 50, and 51
+  const parityLevels = [1, 5, 10, 25, 50, 51];
+  const expectedGlobal = new Map([
+    [1, 100],
+    [5, 264],
+    [10, 537],
+    [25, 1804],
+    [50, 5417],
+    [51, 5600],
+  ]);
+  for (const lvl of parityLevels) {
+    const parityRes = await db.query(
+      `select public.core_attribute_xp_for_level(${lvl}) as attr_xp, public.core_global_xp_for_level(${lvl}) as global_xp;`
+    );
+    const sqlAttr = Number(parityRes.rows[0].attr_xp);
+    const sqlGlobal = Number(parityRes.rows[0].global_xp);
+    assert.equal(sqlAttr, coreAttributeXpForNextLevel(lvl), `attribute curve mismatch at level ${lvl}`);
+    assert.equal(sqlGlobal, coreGlobalXpForNextLevel(lvl), `global curve mismatch at level ${lvl}`);
+    assert.equal(sqlGlobal, expectedGlobal.get(lvl), `global curve doc mismatch at level ${lvl}`);
+  }
+  assert.equal(coreGlobalLevelFromXp(0).level, 1);
+  assert.equal(coreGlobalLevelFromXp(632).level, 5);
+  assert.equal(coreGlobalLevelFromXp(2468).level, 10);
+  assert.equal(coreGlobalLevelFromXp(18552).level, 25);
+  assert.equal(coreGlobalLevelFromXp(103108).level, 50);
+  assert.equal(coreGlobalLevelFromXp(108525).level, 51);
 
   // Verify exact integer Hamilton 80/20 split parity across amounts 1..50 (zero float drift)
   const { allocateCoreAttributeXp, ACTIVITY_XP_SPLITS } = await import("../../src/lib/core-attributes.ts");
@@ -242,6 +266,12 @@ test("0013_core_attributes_ledger.sql enforces RLS, idempotent backfill, and SQL
     /permission denied/i
   );
 
+  // Verify authenticated user cannot execute privileged backfill helper
+  await assert.rejects(
+    db.query(`select public.backfill_core_attributes_from_legacy('${userId}');`),
+    /permission denied/i
+  );
+
   // Verify two-user isolation: User B sees ZERO rows belonging to User A
   await db.exec(`set "request.jwt.claim.sub" = '${userBId}';`);
   const crossAttr = await db.query(`select count(*)::int as cnt from public.core_attributes where user_id = '${userId}';`);
@@ -250,6 +280,15 @@ test("0013_core_attributes_ledger.sql enforces RLS, idempotent backfill, and SQL
   assert.equal(crossAttr.rows[0].cnt, 0);
   assert.equal(crossEvt.rows[0].cnt, 0);
   assert.equal(crossSnap.rows[0].cnt, 0);
+  await db.exec(`reset role;`);
+
+  // Verify anon cannot access canonical tables or privileged functions
+  await db.exec(`set role anon;`);
+  await assert.rejects(db.query(`select count(*) from public.core_attributes;`), /permission denied/i);
+  await assert.rejects(db.query(`select count(*) from public.core_attribute_xp_events;`), /permission denied/i);
+  await assert.rejects(db.query(`select count(*) from public.daily_attribute_snapshots;`), /permission denied/i);
+  await assert.rejects(db.query(`select public.get_legacy_build_summary();`), /permission denied/i);
+  await assert.rejects(db.query(`select public.backfill_core_attributes_from_legacy('${userId}');`), /permission denied/i);
   await db.exec(`reset role;`);
 
   await db.close();

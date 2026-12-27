@@ -8,7 +8,7 @@
 --   - Provenance-verified study XP (source_type = 'study') splits deterministically 80% INT / 20% DIS.
 --
 -- NOTE: Tested locally against disposable Postgres/PGlite. Do NOT apply remotely
--- without explicit approval for the dedicated staging project (ahvpvujvnkngrzincjqv).
+-- without explicit approval for the dedicated staging project (<STAGING_PROJECT_REF>).
 
 -- 1. Canonical five-attribute aggregate table
 create table if not exists public.core_attributes (

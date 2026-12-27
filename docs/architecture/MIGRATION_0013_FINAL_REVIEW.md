@@ -1,10 +1,11 @@
 # EVOLVR — Migration `0013_core_attributes_ledger.sql` Final Safety Review
 
 > **Status:** `PGLITE VERIFIED (LOCAL ONLY)` — **NOT APPLIED REMOTELY**  
-> **Target Staging Project (when approved):** `ahvpvujvnkngrzincjqv`  
-> **Production Project (DO NOT TOUCH):** `mwzgrodvsvlbcancsxnd`  
+> **Target Staging Project (when approved):** `<STAGING_PROJECT_REF>`  
+> **Production Project (DO NOT TOUCH):** `<PRODUCTION_PROJECT_REF>`  
 > **SQL File:** [`supabase/migrations/0013_core_attributes_ledger.sql`](../../supabase/migrations/0013_core_attributes_ledger.sql)  
-> **Tests:** [`tests/evolvr-redesign/phase5c.test.mjs`](../../tests/evolvr-redesign/phase5c.test.mjs) (`43/43` suite green)
+> **Tests:** [`tests/evolvr-redesign/phase5c.test.mjs`](../../tests/evolvr-redesign/phase5c.test.mjs) (part of `43/43` local suite)
+> **Updated Audit:** See [`docs/release/DATABASE_MIGRATION_READINESS.md`](../release/DATABASE_MIGRATION_READINESS.md) for the final pre-PR audit findings (including study-reversal provenance and `service_role` execute grant review items).
 
 ---
 
@@ -53,7 +54,7 @@
 | Negative adjustment reversal | **PASS (PGlite)** | `+120` workout + `-40` adjustment = `80 STR` (`source_kind = 'reversal'`) |
 | Zero XP handling | **PASS (PGlite)** | `amount = 0` skipped (`0` ledger rows) |
 | Odd integer Hamilton split parity (`1..50`) | **PASS (PGlite)** | Exact SQL ↔ TS match across all 50 values; `INT + DIS === amount` |
-| Dual-curve SQL ↔ TS parity | **PASS (PGlite)** | `core_attribute_xp_for_level(10) = 305`, `core_global_xp_for_level(10) = 537` |
+| Dual-curve SQL ↔ TS parity | **PASS (after pre-PR fix)** | Initially `src/lib/core-attributes.ts` still used the linear stub (`100 + 25d`), returning `325` at Lv 10 while SQL returned `537`. Fixed on `redesign/pixel-rpg-v2-final` and parity-tested at levels `1, 5, 10, 25, 50, 51`. |
 | Failed transaction rollback | **PASS (PGlite)** | Explicit `begin; insert ...; rollback;` leaves `0` rows |
 | Double-apply safety | **PASS (PGlite)** | Applying `0013` twice succeeds cleanly |
 | `daily_attribute_snapshots` reconciliation | **PASS (PGlite)** | Latest row matches final `core_attributes` (`80/0/0/40/40`) |
@@ -70,5 +71,5 @@ Because `0013` is strictly additive and leaves `public.stats` and `public.xp_eve
 
 ## 5. Approval Gate
 
-**Do NOT apply `0013_core_attributes_ledger.sql` remotely until explicit approval is granted for staging project `ahvpvujvnkngrzincjqv`.**
+**Do NOT apply `0013_core_attributes_ledger.sql` remotely until explicit approval is granted for the dedicated staging project (`<STAGING_PROJECT_REF>`) and the pre-apply items in `DATABASE_MIGRATION_READINESS.md` are reviewed.**
 

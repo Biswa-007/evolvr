@@ -1,11 +1,14 @@
 # EVOLVR — Phase 4B Supabase Staging Migration & Verification Report
 
+> [!NOTE]
+> **Historical Snapshot (Redacted for Public Visibility):** This report documents the Phase 4B staging migration application (`0001`–`0012`). Private project references, URLs, hostnames, and local absolute paths have been redacted. For the reconciled current pre-PR release status, see [`docs/release/PRE_PR_FINAL_AUDIT.md`](../release/PRE_PR_FINAL_AUDIT.md).
+
 **Date:** 2026-11-12  
 **Target Project:** `evolvr-staging`  
-**Project Reference:** `ahvpvujvnkngrzincjqv`  
-**Project URL:** `https://ahvpvujvnkngrzincjqv.supabase.co`  
-**Database Host:** `db.ahvpvujvnkngrzincjqv.supabase.co` (PostgreSQL `17.11.0.019`, Region: `ap-southeast-1`)  
-**Worktree:** `D:\Homework\evolvr-staging`  
+**Project Reference:** `<STAGING_PROJECT_REF>`  
+**Project URL:** `https://<STAGING_PROJECT_REF>.supabase.co`  
+**Database Host:** `db.<STAGING_PROJECT_REF>.supabase.co` (PostgreSQL `17.11.0.019`, Region: `ap-southeast-1`)  
+**Workspace:** Windows staging workspace  
 **Branch:** `staging/phase4b-verification`  
 **Supabase CLI:** `supabase 3.1.0`  
 **Status:** **MIGRATIONS 0001–0012 SUCCESSFULLY APPLIED & VERIFIED ON STAGING**
@@ -15,15 +18,15 @@
 ## 1. Safety Checks & Project Isolation
 
 Before applying migrations, all safety checks were confirmed:
-1. Current directory verified: `D:\Homework\evolvr-staging`.
+1. Current directory verified: `<STAGING_WORKSPACE>`.
 2. Git branch: `staging/phase4b-verification`, untracked files limited to staging-only `supabase/.gitignore` and `supabase/config.toml`.
 3. Supabase CLI version verified: `3.1.0`.
-4. Staging project identity verified: `evolvr-staging` (`ahvpvujvnkngrzincjqv`, `ap-southeast-1`, `ACTIVE_HEALTHY`).
+4. Staging project identity verified: `evolvr-staging` (`<STAGING_PROJECT_REF>`, `ap-southeast-1`, `ACTIVE_HEALTHY`).
 5. Production project confirmed untouched:
-   - Production project reference: `mwzgrodvsvlbcancsxnd` (`evolr`, `ap-south-1`).
-   - Production worktree `D:\Homework\evolvr` remains on `redesign/pixel-rpg-v1` at `64790eb`.
-   - Production `.env.local` retains `https://mwzgrodvsvlbcancsxnd.supabase.co`.
-   - Zero operations or commands targeted `mwzgrodvsvlbcancsxnd`.
+   - Production project reference: `<PRODUCTION_PROJECT_REF>` (`evolr`, `ap-south-1`).
+   - Production worktree `<PRODUCTION_WORKSPACE>` remains on `redesign/pixel-rpg-v1` at `64790eb`.
+   - Production `.env.local` retains `https://<PRODUCTION_PROJECT_REF>.supabase.co`.
+   - Zero operations or commands targeted `<PRODUCTION_PROJECT_REF>`.
 
 ---
 
@@ -31,14 +34,14 @@ Before applying migrations, all safety checks were confirmed:
 
 Approved command executed:
 ```bash
-npx supabase@3.1.0 db push --remote=ahvpvujvnkngrzincjqv --yes
+npx supabase@3.1.0 db push --remote=<STAGING_PROJECT_REF> --yes
 ```
 
 **Verbatim Execution Log:**
 ```
-Target: project evolvr-staging (ahvpvujvnkngrzincjqv) · production
+Target: project evolvr-staging (<STAGING_PROJECT_REF>) · production
 Initialising login role...
-Confirmed by --yes: Apply 12 migrations on project evolvr-staging (ahvpvujvnkngrzincjqv) · production
+Confirmed by --yes: Apply 12 migrations on project evolvr-staging (<STAGING_PROJECT_REF>) · production
 Applying migration 0001_ladder_tiers.sql...
 Applying migration 0002_tables.sql...
 Applying migration 0003_math_functions.sql...
@@ -51,7 +54,7 @@ Applying migration 0009_analytics.sql...
 Applying migration 0010_task_xp_integrity.sql...
 Applying migration 0011_daily_presence.sql...
 Applying migration 0012_security_timezone_hardening.sql...
-{"upToDate":false,"dryRun":false,"migrations":["0001_ladder_tiers.sql","0002_tables.sql","0003_math_functions.sql","0004_streaks.sql","0005_rls.sql","0006_triggers_and_seed.sql","0007_rpc_functions.sql","0008_ranking_overhaul.sql","0009_analytics.sql","0010_task_xp_integrity.sql","0011_daily_presence.sql","0012_security_timezone_hardening.sql"],"seeds":[],"roles":[],"message":"Finished supabase db push.","target":{"kind":"linked","project_ref":"ahvpvujvnkngrzincjqv","project_name":"evolvr-staging","environment":"production"}}
+{"upToDate":false,"dryRun":false,"migrations":["0001_ladder_tiers.sql","0002_tables.sql","0003_math_functions.sql","0004_streaks.sql","0005_rls.sql","0006_triggers_and_seed.sql","0007_rpc_functions.sql","0008_ranking_overhaul.sql","0009_analytics.sql","0010_task_xp_integrity.sql","0011_daily_presence.sql","0012_security_timezone_hardening.sql"],"seeds":[],"roles":[],"message":"Finished supabase db push.","target":{"kind":"linked","project_ref":"<STAGING_PROJECT_REF>","project_name":"evolvr-staging","environment":"production"}}
 ```
 Exit code: `0`. All 12 migrations applied cleanly in exact numerical order without errors or rollbacks.
 
@@ -61,7 +64,7 @@ Exit code: `0`. All 12 migrations applied cleanly in exact numerical order witho
 
 Command executed:
 ```bash
-npx supabase@3.1.0 migration list --remote=ahvpvujvnkngrzincjqv
+npx supabase@3.1.0 migration list --remote=<STAGING_PROJECT_REF>
 ```
 
 **Remote Status Output:**
@@ -79,15 +82,15 @@ npx supabase@3.1.0 migration list --remote=ahvpvujvnkngrzincjqv
   {"local":"0010","remote":"0010","time":"0010"},
   {"local":"0011","remote":"0011","time":"0011"},
   {"local":"0012","remote":"0012","time":"0012"}
-],"message":"Migrations listed","target":{"kind":"linked","project_ref":"ahvpvujvnkngrzincjqv","project_name":"evolvr-staging"}}
+],"message":"Migrations listed","target":{"kind":"linked","project_ref":"<STAGING_PROJECT_REF>","project_name":"evolvr-staging"}}
 ```
-All versions `0001` through `0012` are recorded as applied on remote `ahvpvujvnkngrzincjqv`.
+All versions `0001` through `0012` are recorded as applied on remote `<STAGING_PROJECT_REF>`.
 
 ---
 
-## 4. Live PostgreSQL Object & Privilege Verification (`ahvpvujvnkngrzincjqv`)
+## 4. Live PostgreSQL Object & Privilege Verification (`<STAGING_PROJECT_REF>`)
 
-Verified using read-only SQL queries (`npx supabase db query --remote=ahvpvujvnkngrzincjqv --read-only ...`):
+Verified using read-only SQL queries (`npx supabase db query --remote=<STAGING_PROJECT_REF> --read-only ...`):
 
 ### 4.1 Tables & Additive Columns
 - **16 Public Tables:** `achievements`, `daily_presence`, `exercise_ranks`, `ladder_tiers`, `personal_records`, `profiles`, `progression_idempotency`, `stats`, `study_sessions`, `subject_ranks`, `task_logs`, `tasks`, `user_achievements`, `workout_exercises`, `workouts`, `xp_events`.
@@ -150,7 +153,7 @@ Verified via `pg_proc` across all 20 RPCs:
 ## 5. Next Steps: Authenticated Staging Testing
 
 The staging database is fully prepared and hardened.
-Next phase will execute authenticated security and application testing using ordinary test accounts created via staging Supabase Auth (`ahvpvujvnkngrzincjqv`):
+Next phase will execute authenticated security and application testing using ordinary test accounts created via staging Supabase Auth (`<STAGING_PROJECT_REF>`):
 1. Create ordinary test accounts User A and User B.
 2. Verify direct PostgREST DML exploit blocking under real JWT tokens.
 3. Verify legitimate application operations (task, workout, study logging, undo, and streak tracking).

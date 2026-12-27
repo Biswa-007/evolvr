@@ -139,14 +139,19 @@ test("allocateCoreAttributeXp rejects negative XP, non-integers, and invalid wei
   assert.throws(() => allocateCoreAttributeXp(10, { physique: 100 }));
 });
 
-test("coreGlobalXpForNextLevel and coreGlobalLevelFromXp are monotonic and exact at boundaries", () => {
+test("coreGlobalXpForNextLevel and coreGlobalLevelFromXp match quadratic curve and exact boundaries", () => {
+  // round(100 + 35d + 1.5d^2) where d = level - 1
   assert.equal(coreGlobalXpForNextLevel(1), 100);
-  assert.equal(coreGlobalXpForNextLevel(2), 125);
-  assert.equal(coreGlobalXpForNextLevel(3), 150);
-  assert.equal(coreGlobalXpForNextLevel(10), 325);
+  assert.equal(coreGlobalXpForNextLevel(2), 137);
+  assert.equal(coreGlobalXpForNextLevel(3), 176);
+  assert.equal(coreGlobalXpForNextLevel(5), 264);
+  assert.equal(coreGlobalXpForNextLevel(10), 537);
+  assert.equal(coreGlobalXpForNextLevel(25), 1804);
+  assert.equal(coreGlobalXpForNextLevel(50), 5417);
+  assert.equal(coreGlobalXpForNextLevel(51), 5600);
 
   let prevCost = 0;
-  for (let lvl = 1; lvl <= 50; lvl += 1) {
+  for (let lvl = 1; lvl <= 51; lvl += 1) {
     const cost = coreGlobalXpForNextLevel(lvl);
     assert.ok(cost > prevCost);
     prevCost = cost;
@@ -165,18 +170,25 @@ test("coreGlobalXpForNextLevel and coreGlobalLevelFromXp are monotonic and exact
   assert.deepEqual(coreGlobalLevelFromXp(100), {
     level: 2,
     xpIntoLevel: 0,
-    xpForNextLevel: 125,
+    xpForNextLevel: 137,
   });
-  assert.deepEqual(coreGlobalLevelFromXp(224), {
+  assert.deepEqual(coreGlobalLevelFromXp(236), {
     level: 2,
-    xpIntoLevel: 124,
-    xpForNextLevel: 125,
+    xpIntoLevel: 136,
+    xpForNextLevel: 137,
   });
-  assert.deepEqual(coreGlobalLevelFromXp(225), {
+  assert.deepEqual(coreGlobalLevelFromXp(237), {
     level: 3,
     xpIntoLevel: 0,
-    xpForNextLevel: 150,
+    xpForNextLevel: 176,
   });
+
+  // Cumulative thresholds from LEVEL_AND_RANK_DESIGN.md
+  assert.equal(coreGlobalLevelFromXp(632).level, 5);
+  assert.equal(coreGlobalLevelFromXp(2468).level, 10);
+  assert.equal(coreGlobalLevelFromXp(18552).level, 25);
+  assert.equal(coreGlobalLevelFromXp(103108).level, 50);
+  assert.equal(coreGlobalLevelFromXp(108525).level, 51);
 
   assert.throws(() => coreGlobalXpForNextLevel(0));
   assert.throws(() => coreGlobalLevelFromXp(-5));

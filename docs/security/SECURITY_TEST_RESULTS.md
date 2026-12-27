@@ -1,5 +1,8 @@
 # Phase 4 Security Verification & Test Results
 
+> [!NOTE]
+> **Historical Snapshot (Superseded):** This report records the pre-staging Phase 4 local/PGlite baseline (`39/39` tests, prior to Phase 4B staging migration apply, Phase 4C live staging checks, and Phase 5C tests). For the reconciled release status across local, PGlite, live staging, and browser verification, see [`docs/release/PRE_PR_FINAL_AUDIT.md`](../release/PRE_PR_FINAL_AUDIT.md).
+
 **Branch:** `redesign/pixel-rpg-v1`  
 **Verification Scope:** Local application build/unit tests (`node --test`, `tsc`, `eslint`, `next build`) and disposable in-process PostgreSQL execution (`@electric-sql/pglite` running `supabase/migrations/0001` through `0012` verbatim with simulated Supabase `auth` claims and `anon` / `authenticated` roles).  
 **Live Supabase Staging / Production Status:** **Not executed against live Supabase staging or production** (explicitly prohibited during Phase 4 before review).

@@ -1,8 +1,11 @@
 # EVOLVR — Phase 4B Staging Verification Test Matrix
 
-**Branch:** `staging/phase4b-verification` (worktree: `D:\Homework\evolvr-staging`)  
-**Staging Project:** `evolvr-staging` (`ahvpvujvnkngrzincjqv`, Region: `ap-southeast-1`, PostgreSQL `17.11.0.019`)  
-**Production Project:** `mwzgrodvsvlbcancsxnd` (`evolr`, `ap-south-1` — **untouched**)  
+> [!NOTE]
+> **Historical Snapshot (Superseded for Live Auth Checks):** This matrix records the Phase 4B state immediately after applying migrations `0001`–`0012` to staging (before Phase 4C authenticated PostgREST/GoTrue checks were executed). Private project references have been redacted for public visibility. For the reconciled current release matrix, see [`docs/release/PRE_PR_FINAL_AUDIT.md`](../release/PRE_PR_FINAL_AUDIT.md).
+
+**Branch:** `staging/phase4b-verification` (Windows staging workspace)  
+**Staging Project:** `evolvr-staging` (`<STAGING_PROJECT_REF>`, Region: `ap-southeast-1`, PostgreSQL `17.11.0.019`)  
+**Production Project:** `<PRODUCTION_PROJECT_REF>` (`ap-south-1` — **untouched**)  
 **Migrations Status:** **0001–0012 APPLIED AND VERIFIED ON STAGING**
 
 > **Status Key:**  
@@ -15,10 +18,10 @@
 
 ## 1. Migration Application & Schema Verification
 
-| Area | Test / Check | Local (`PGlite`) | Live Supabase Staging (`ahvpvujvnkngrzincjqv`) | Notes |
+| Area | Test / Check | Local (`PGlite`) | Live Supabase Staging (`<STAGING_PROJECT_REF>`) | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| Sequential apply `0001`–`0012` | Apply migrations 0001–0012 in order | **PASS** | **PASS** | Applied via `npx supabase@3.1.0 db push --remote=ahvpvujvnkngrzincjqv --yes` |
-| Remote migration history | `supabase migration list --remote=ahvpvujvnkngrzincjqv` | **PASS** | **PASS** | All 12 recorded as applied (`local: 0001..0012`, `remote: 0001..0012`) |
+| Sequential apply `0001`–`0012` | Apply migrations 0001–0012 in order | **PASS** | **PASS** | Applied via `npx supabase@3.1.0 db push --remote=<STAGING_PROJECT_REF> --yes` |
+| Remote migration history | `supabase migration list --remote=<STAGING_PROJECT_REF>` | **PASS** | **PASS** | All 12 recorded as applied (`local: 0001..0012`, `remote: 0001..0012`) |
 | 16 Public tables existence | Verify public schema table catalog | **PASS** | **PASS** | Confirmed via `information_schema.tables` |
 | Additive columns (`0011` + `0012`) | `tasks.completed_at`, `workouts.*`, `study_sessions.*`, `daily_presence`, `progression_idempotency` | **PASS** | **PASS** | Confirmed via `information_schema.columns` |
 | Dropped permissive write policies | Ensure no `*_insert_own`, `*_update_own`, `*_delete_own` on progression tables | **PASS** | **PASS** | Confirmed via `pg_policies` |
