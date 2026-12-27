@@ -8,7 +8,7 @@ Evolvr is a full-stack gamified self-improvement platform that transforms workou
 
 ## Tech Stack
 
-- **Framework:** Next.js `16.2.9` (App Router, Turbopack)
+- **Framework:** Next.js `16.5.3` (App Router, Turbopack)
 - **UI:** React `19.2.4`, TypeScript `5`, Tailwind CSS `4`, Framer Motion, Lucide React
 - **3D & Pixel Art:** Three.js (`0.182`), React Three Fiber, `@react-three/drei`, custom procedural voxel rigs & `12×12` pixel-art textures
 - **Backend & Auth:** Supabase Auth (Email/Password + Magic Link), PostgreSQL, Row Level Security (RLS), `SECURITY DEFINER` RPCs
