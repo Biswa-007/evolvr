@@ -118,6 +118,7 @@ test("0013_core_attributes_ledger.sql enforces RLS, idempotent backfill, and SQL
   await db.exec(`
     create role anon nologin;
     create role authenticated nologin;
+    create role service_role nologin;
     create schema if not exists auth;
     create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb);
     create or replace function auth.uid() returns uuid language sql stable as $$
@@ -146,60 +147,131 @@ test("0013_core_attributes_ledger.sql enforces RLS, idempotent backfill, and SQL
 
   const userId = "11111111-1111-4111-8111-111111111111";
   const userBId = "22222222-2222-4222-8222-222222222222";
+  const workoutSrcId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const studySrcId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const studyOddSrcId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const orphanStudySrcId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const discTaskSrcId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
   await db.exec(`
     insert into auth.users (id, email) values
       ('${userId}', 'hero@evolvr.test'),
       ('${userBId}', 'other@evolvr.test');
   `);
   await db.exec(`
-    insert into public.xp_events (user_id, stat_type, amount, source_type, created_at) values
-      ('${userId}', 'strength', 120, 'workout', now() - interval '2 days'),
-      ('${userId}', 'strength', -40, 'adjustment', now() - interval '1 day'),
-      ('${userId}', 'strength', 0, 'adjustment', now()),
-      ('${userId}', 'discipline', 50, 'study', now()),
-      ('${userId}', 'discipline', 30, 'task', now()),
-      ('${userId}', 'physique', 80, 'task', now()),
-      ('${userId}', 'recovery', 25, 'task', now());
+    insert into public.xp_events (user_id, stat_type, amount, source_type, source_id, created_at) values
+      -- Verifiable workout + reversal (120 - 40 = 80 STR)
+      ('${userId}', 'strength', 120, 'workout', '${workoutSrcId}', now() - interval '3 days'),
+      ('${userId}', 'strength', -40, 'adjustment', '${workoutSrcId}', now() - interval '2 days'),
+      -- Zero XP adjustment (must be skipped)
+      ('${userId}', 'strength', 0, 'adjustment', null, now() - interval '2 days'),
+      -- Verifiable study + full reversal (50 - 50 = 0 INT, 0 DIS net; both rows remain auditable)
+      ('${userId}', 'discipline', 50, 'study', '${studySrcId}', now() - interval '2 days'),
+      ('${userId}', 'discipline', -50, 'adjustment', '${studySrcId}', now() - interval '1 day'),
+      -- Verifiable odd study + two partial reversals (45 = +36 INT / +9 DIS; -22 = -18/-4; -23 = -18/-5 -> net 0)
+      ('${userId}', 'discipline', 45, 'study', '${studyOddSrcId}', now() - interval '1 day'),
+      ('${userId}', 'discipline', -22, 'adjustment', '${studyOddSrcId}', now() - interval '12 hours'),
+      ('${userId}', 'discipline', -23, 'adjustment', '${studyOddSrcId}', now() - interval '6 hours'),
+      -- Unrevoked study (+50 = +40 INT / +10 DIS)
+      ('${userId}', 'discipline', 50, 'study', gen_random_uuid(), now()),
+      -- Verifiable discipline task + partial reversal (30 - 10 = 20 DIS)
+      ('${userId}', 'discipline', 30, 'task', '${discTaskSrcId}', now() - interval '1 day'),
+      ('${userId}', 'discipline', -10, 'adjustment', '${discTaskSrcId}', now()),
+      -- Unclassifiable adjustments (MUST remain unmapped & counted in skippedUnverifiedAdjustments)
+      ('${userId}', 'discipline', -25, 'adjustment', null, now()),
+      ('${userId}', 'discipline', -15, 'adjustment', '${orphanStudySrcId}', now()),
+      ('${userId}', 'strength', -30, 'adjustment', null, now()),
+      ('${userId}', 'strength', 15, 'adjustment', '${workoutSrcId}', now()),
+      -- Legacy Archive stats (must remain untouched and skipped from canonical attributes)
+      ('${userId}', 'physique', 80, 'task', null, now()),
+      ('${userId}', 'recovery', 25, 'task', null, now());
     update public.stats set xp = 80 where user_id = '${userId}' and stat_type = 'physique';
     update public.stats set xp = 25 where user_id = '${userId}' and stat_type = 'recovery';
   `);
 
-  // Run backfill twice to verify zero duplicate rows & idempotency
+  // Verify service_role CAN execute backfill_core_attributes_from_legacy()
+  await db.exec(`grant usage on schema public to service_role; set role service_role;`);
   const firstRun = await db.query(`select public.backfill_core_attributes_from_legacy('${userId}') as res;`);
   const secondRun = await db.query(`select public.backfill_core_attributes_from_legacy('${userId}') as res;`);
+  await db.exec(`reset role;`);
+
   assert.ok(Number(firstRun.rows[0].res.insertedEvents) > 0);
+  assert.equal(Number(firstRun.rows[0].res.skippedUnverifiedAdjustments), 4, "4 unverifiable adjustments must stay unmapped");
   assert.equal(Number(secondRun.rows[0].res.insertedEvents), 0, "second backfill run must insert 0 rows");
+  assert.equal(Number(secondRun.rows[0].res.skippedUnverifiedAdjustments), 4);
 
   const attrsRes = await db.query(
     `select attribute_key, xp from public.core_attributes where user_id = '${userId}' order by attribute_key;`
   );
   const byKey = Object.fromEntries(attrsRes.rows.map((r) => [r.attribute_key, Number(r.xp)]));
-  assert.equal(byKey.strength, 80, "120 workout minus 40 reversal adjustment = 80 STR");
+  assert.equal(byKey.strength, 80, "120 workout minus verified 40 reversal = 80 STR (unverified -30/+15 ignored)");
   assert.equal(byKey.endurance, 0);
   assert.equal(byKey.dexterity, 0);
-  assert.equal(byKey.intellect, 40);
-  assert.equal(byKey.discipline, 40); // 10 from study + 30 from task
+  assert.equal(byKey.intellect, 40, "revoked 50 & odd 45 net to 0 INT; unrevoked 50 study = 40 INT");
+  assert.equal(byKey.discipline, 30, "unrevoked study 10 DIS + task (30 - 10 = 20 DIS) = 30 DIS");
 
-  // Verify reversal row exists and zero-XP row was skipped
-  const reversalRes = await db.query(
-    `select source_kind, xp_amount from public.core_attribute_xp_events where user_id = '${userId}' and xp_amount < 0;`
+  // Verify BOTH original positive study row and negative study reversal rows remain independently auditable
+  const studyReversalRes = await db.query(
+    `select attribute_key, xp_amount from public.core_attribute_xp_events
+     where user_id = '${userId}' and source_id = '${studySrcId}' and source_kind = 'reversal'
+     order by attribute_key;`
   );
-  assert.equal(reversalRes.rows.length, 1);
-  assert.equal(reversalRes.rows[0].source_kind, "reversal");
-  assert.equal(Number(reversalRes.rows[0].xp_amount), -40);
+  assert.deepEqual(
+    studyReversalRes.rows.map((r) => [r.attribute_key, Number(r.xp_amount)]),
+    [
+      ["discipline", -10],
+      ["intellect", -40],
+    ],
+    "study reversal must reverse exact 80% INT / 20% DIS split"
+  );
 
+  // Verify odd partial study reversals (-22 = -18/-4, -23 = -18/-5) sum strictly to -36 INT / -9 DIS
+  const oddStudyNetRes = await db.query(
+    `select attribute_key, sum(xp_amount)::int as net_xp from public.core_attribute_xp_events
+     where user_id = '${userId}' and source_id = '${studyOddSrcId}'
+     group by attribute_key order by attribute_key;`
+  );
+  assert.deepEqual(
+    oddStudyNetRes.rows.map((r) => [r.attribute_key, Number(r.net_xp)]),
+    [
+      ["discipline", 0],
+      ["intellect", 0],
+    ],
+    "odd study + two partial reversals must net exactly to 0 INT / 0 DIS"
+  );
+
+  // Verify zero-XP rows are skipped by backfill AND rejected by CHECK (xp_amount <> 0)
   const zeroRes = await db.query(
     `select count(*)::int as cnt from public.core_attribute_xp_events where user_id = '${userId}' and xp_amount = 0;`
   );
   assert.equal(zeroRes.rows[0].cnt, 0, "zero-XP adjustment must not clutter ledger");
+  await assert.rejects(
+    db.exec(`insert into public.core_attribute_xp_events (user_id, event_key, source_kind, attribute_key, xp_amount, event_date_local) values ('${userId}', 'zero-check', 'legacy_seed', 'strength', 0, current_date);`),
+    /check constraint/i
+  );
 
   // Verify daily_attribute_snapshots cumulatively matches final core_attributes totals
   const snapRes = await db.query(
     `select str_xp, end_xp, dex_xp, int_xp, dis_xp from public.daily_attribute_snapshots where user_id = '${userId}' order by snapshot_date desc limit 1;`
   );
   assert.equal(Number(snapRes.rows[0].str_xp), 80);
+  assert.equal(Number(snapRes.rows[0].end_xp), 0);
+  assert.equal(Number(snapRes.rows[0].dex_xp), 0);
   assert.equal(Number(snapRes.rows[0].int_xp), 40);
-  assert.equal(Number(snapRes.rows[0].dis_xp), 40);
+  assert.equal(Number(snapRes.rows[0].dis_xp), 30);
+
+  // Verify PUBLIC cannot execute backfill_core_attributes_from_legacy()
+  const privRes = await db.query(
+    `select
+       has_function_privilege('public', 'public.backfill_core_attributes_from_legacy(uuid)', 'execute') as pub_exec,
+       has_function_privilege('anon', 'public.backfill_core_attributes_from_legacy(uuid)', 'execute') as anon_exec,
+       has_function_privilege('authenticated', 'public.backfill_core_attributes_from_legacy(uuid)', 'execute') as auth_exec,
+       has_function_privilege('service_role', 'public.backfill_core_attributes_from_legacy(uuid)', 'execute') as svc_exec;`
+  );
+  assert.equal(privRes.rows[0].pub_exec, false);
+  assert.equal(privRes.rows[0].anon_exec, false);
+  assert.equal(privRes.rows[0].auth_exec, false);
+  assert.equal(privRes.rows[0].svc_exec, true);
 
   // Verify failed transaction rollback leaves no partial state
   await db.exec(`begin;`);

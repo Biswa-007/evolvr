@@ -33,7 +33,7 @@ create table if not exists public.core_attribute_xp_events (
   attribute_key text not null check (
     attribute_key in ('strength', 'endurance', 'dexterity', 'intellect', 'discipline')
   ),
-  xp_amount integer not null,
+  xp_amount integer not null check (xp_amount <> 0),
   event_date_local date not null,
   occurred_at timestamptz not null default now(),
   unique (user_id, event_key, attribute_key)
@@ -164,7 +164,7 @@ grant execute on function public.core_global_xp_for_level(integer) to authentica
 revoke all on function public.get_legacy_build_summary() from public, anon;
 grant execute on function public.get_legacy_build_summary() to authenticated;
 
--- 7. Idempotent provenance-verified backfill helper (service/migration role only)
+-- 7. Idempotent provenance-verified backfill helper (service_role / migration owner only)
 create or replace function public.backfill_core_attributes_from_legacy(p_user_id uuid)
 returns jsonb
 language plpgsql
@@ -173,13 +173,17 @@ set search_path = public, pg_temp
 as $$
 declare
   v_event record;
-  v_abs_amount integer;
+  v_abs_amount bigint;
   v_sign integer;
-  v_int_xp integer;
-  v_dis_xp integer;
+  v_int_xp bigint;
+  v_dis_xp bigint;
   v_source_kind text;
   v_local_date date;
+  v_is_verified_study_reversal boolean;
+  v_is_verified_discipline_task_reversal boolean;
+  v_is_verified_direct_reversal boolean;
   v_inserted_count integer := 0;
+  v_skipped_unverified integer := 0;
 begin
   if p_user_id is null then
     raise exception 'p_user_id is required';
@@ -197,16 +201,124 @@ begin
     where user_id = p_user_id and amount <> 0
     order by created_at asc, id asc
   loop
-    v_abs_amount := abs(v_event.amount);
+    v_abs_amount := abs(v_event.amount::bigint);
     v_sign := case when v_event.amount < 0 then -1 else 1 end;
     v_source_kind := case when v_event.amount < 0 then 'reversal' else 'legacy_seed' end;
     v_local_date := public.user_local_date(p_user_id, v_event.created_at);
 
+    -- Legacy physique and recovery are intentionally SKIPPED (preserved in Legacy Archive).
+    if v_event.stat_type in ('physique', 'recovery') then
+      continue;
+    end if;
+
+    -- Unverifiable adjustments (positive or missing verifiable origin) must NEVER be guessed.
+    if v_event.source_type = 'adjustment' then
+      if v_event.amount > 0 or v_event.source_id is null then
+        v_skipped_unverified := v_skipped_unverified + 1;
+        continue;
+      end if;
+
+      if v_event.stat_type = 'discipline' then
+        select exists (
+          select 1
+          from public.xp_events orig
+          where orig.user_id = p_user_id
+            and orig.stat_type = 'discipline'
+            and orig.source_type = 'study'
+            and orig.source_id = v_event.source_id
+            and orig.amount > 0
+        ) into v_is_verified_study_reversal;
+
+        if v_is_verified_study_reversal then
+          -- Exact bigint Hamilton split: 80% INT / 20% DIS (signed inverse of study allocation)
+          v_int_xp := (v_abs_amount * 80) / 100;
+          v_dis_xp := (v_abs_amount * 20) / 100;
+          if (v_int_xp + v_dis_xp) < v_abs_amount then
+            if ((v_abs_amount * 80) % 100) > ((v_abs_amount * 20) % 100) then
+              v_int_xp := v_int_xp + 1;
+            else
+              v_dis_xp := v_dis_xp + 1;
+            end if;
+          end if;
+
+          if v_int_xp > 0 then
+            insert into public.core_attribute_xp_events
+              (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
+            values
+              (p_user_id, 'legacy:' || v_event.id::text, 'reversal', v_event.source_id, 'intellect', (v_sign * v_int_xp)::integer, v_local_date, v_event.created_at)
+            on conflict (user_id, event_key, attribute_key) do nothing;
+            if found then v_inserted_count := v_inserted_count + 1; end if;
+          end if;
+
+          if v_dis_xp > 0 then
+            insert into public.core_attribute_xp_events
+              (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
+            values
+              (p_user_id, 'legacy:' || v_event.id::text, 'reversal', v_event.source_id, 'discipline', (v_sign * v_dis_xp)::integer, v_local_date, v_event.created_at)
+            on conflict (user_id, event_key, attribute_key) do nothing;
+            if found then v_inserted_count := v_inserted_count + 1; end if;
+          end if;
+          continue;
+        end if;
+
+        select exists (
+          select 1
+          from public.xp_events orig
+          where orig.user_id = p_user_id
+            and orig.stat_type = 'discipline'
+            and orig.source_type = 'task'
+            and orig.source_id = v_event.source_id
+            and orig.amount > 0
+        ) into v_is_verified_discipline_task_reversal;
+
+        if v_is_verified_discipline_task_reversal then
+          insert into public.core_attribute_xp_events
+            (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
+          values
+            (p_user_id, 'legacy:' || v_event.id::text, 'reversal', v_event.source_id, 'discipline', (v_sign * v_abs_amount)::integer, v_local_date, v_event.created_at)
+          on conflict (user_id, event_key, attribute_key) do nothing;
+          if found then v_inserted_count := v_inserted_count + 1; end if;
+          continue;
+        end if;
+
+        v_skipped_unverified := v_skipped_unverified + 1;
+        continue;
+
+      elsif v_event.stat_type in ('strength', 'endurance') then
+        select exists (
+          select 1
+          from public.xp_events orig
+          where orig.user_id = p_user_id
+            and orig.stat_type = v_event.stat_type
+            and orig.source_type in ('workout', 'task')
+            and orig.source_id = v_event.source_id
+            and orig.amount > 0
+        ) into v_is_verified_direct_reversal;
+
+        if v_is_verified_direct_reversal then
+          insert into public.core_attribute_xp_events
+            (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
+          values
+            (p_user_id, 'legacy:' || v_event.id::text, 'reversal', v_event.source_id, v_event.stat_type, (v_sign * v_abs_amount)::integer, v_local_date, v_event.created_at)
+          on conflict (user_id, event_key, attribute_key) do nothing;
+          if found then v_inserted_count := v_inserted_count + 1; end if;
+          continue;
+        end if;
+
+        v_skipped_unverified := v_skipped_unverified + 1;
+        continue;
+      else
+        v_skipped_unverified := v_skipped_unverified + 1;
+        continue;
+      end if;
+    end if;
+
+    -- Non-adjustment events with explicit legacy provenance
     if v_event.stat_type = 'strength' then
       insert into public.core_attribute_xp_events
         (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
       values
-        (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'strength', v_sign * v_abs_amount, v_local_date, v_event.created_at)
+        (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'strength', (v_sign * v_abs_amount)::integer, v_local_date, v_event.created_at)
       on conflict (user_id, event_key, attribute_key) do nothing;
       if found then v_inserted_count := v_inserted_count + 1; end if;
 
@@ -214,12 +326,12 @@ begin
       insert into public.core_attribute_xp_events
         (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
       values
-        (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'endurance', v_sign * v_abs_amount, v_local_date, v_event.created_at)
+        (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'endurance', (v_sign * v_abs_amount)::integer, v_local_date, v_event.created_at)
       on conflict (user_id, event_key, attribute_key) do nothing;
       if found then v_inserted_count := v_inserted_count + 1; end if;
 
     elsif v_event.stat_type = 'discipline' and v_event.source_type = 'study' then
-      -- Exact integer Hamilton split: 80% INT / 20% DIS (zero floating-point drift, signed sum strictly equals v_event.amount)
+      -- Exact bigint Hamilton split: 80% INT / 20% DIS (zero floating-point drift, signed sum strictly equals v_event.amount)
       v_int_xp := (v_abs_amount * 80) / 100;
       v_dis_xp := (v_abs_amount * 20) / 100;
       if (v_int_xp + v_dis_xp) < v_abs_amount then
@@ -234,7 +346,7 @@ begin
         insert into public.core_attribute_xp_events
           (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
         values
-          (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'intellect', v_sign * v_int_xp, v_local_date, v_event.created_at)
+          (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'intellect', (v_sign * v_int_xp)::integer, v_local_date, v_event.created_at)
         on conflict (user_id, event_key, attribute_key) do nothing;
         if found then v_inserted_count := v_inserted_count + 1; end if;
       end if;
@@ -243,7 +355,7 @@ begin
         insert into public.core_attribute_xp_events
           (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
         values
-          (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'discipline', v_sign * v_dis_xp, v_local_date, v_event.created_at)
+          (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'discipline', (v_sign * v_dis_xp)::integer, v_local_date, v_event.created_at)
         on conflict (user_id, event_key, attribute_key) do nothing;
         if found then v_inserted_count := v_inserted_count + 1; end if;
       end if;
@@ -252,20 +364,19 @@ begin
       insert into public.core_attribute_xp_events
         (user_id, event_key, source_kind, source_id, attribute_key, xp_amount, event_date_local, occurred_at)
       values
-        (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'discipline', v_sign * v_abs_amount, v_local_date, v_event.created_at)
+        (p_user_id, 'legacy:' || v_event.id::text, v_source_kind, v_event.source_id, 'discipline', (v_sign * v_abs_amount)::integer, v_local_date, v_event.created_at)
       on conflict (user_id, event_key, attribute_key) do nothing;
       if found then v_inserted_count := v_inserted_count + 1; end if;
     end if;
-    -- NOTE: physique and recovery are intentionally SKIPPED (preserved in Legacy Archive).
   end loop;
 
   -- Reconcile aggregates strictly from the append-only canonical ledger (clamped >= 0)
   update public.core_attributes ca
   set xp = greatest(0, coalesce((
-    select sum(e.xp_amount)::integer
+    select sum(e.xp_amount)::bigint
     from public.core_attribute_xp_events e
     where e.user_id = p_user_id and e.attribute_key = ca.attribute_key
-  ), 0)),
+  ), 0))::integer,
   updated_at = now()
   where ca.user_id = p_user_id;
 
@@ -275,11 +386,11 @@ begin
   with daily as (
     select
       event_date_local as d,
-      coalesce(sum(xp_amount) filter (where attribute_key = 'strength'), 0)::integer as s,
-      coalesce(sum(xp_amount) filter (where attribute_key = 'endurance'), 0)::integer as e,
-      coalesce(sum(xp_amount) filter (where attribute_key = 'dexterity'), 0)::integer as x,
-      coalesce(sum(xp_amount) filter (where attribute_key = 'intellect'), 0)::integer as i,
-      coalesce(sum(xp_amount) filter (where attribute_key = 'discipline'), 0)::integer as c
+      coalesce(sum(xp_amount) filter (where attribute_key = 'strength'), 0)::bigint as s,
+      coalesce(sum(xp_amount) filter (where attribute_key = 'endurance'), 0)::bigint as e,
+      coalesce(sum(xp_amount) filter (where attribute_key = 'dexterity'), 0)::bigint as x,
+      coalesce(sum(xp_amount) filter (where attribute_key = 'intellect'), 0)::bigint as i,
+      coalesce(sum(xp_amount) filter (where attribute_key = 'discipline'), 0)::bigint as c
     from public.core_attribute_xp_events
     where user_id = p_user_id
     group by event_date_local
@@ -297,19 +408,36 @@ begin
 
   return jsonb_build_object(
     'userId', p_user_id,
-    'insertedEvents', v_inserted_count
+    'insertedEvents', v_inserted_count,
+    'skippedUnverifiedAdjustments', v_skipped_unverified
   );
 end;
 $$;
 
 revoke all on function public.backfill_core_attributes_from_legacy(uuid) from public, anon, authenticated;
 
+-- Explicitly grant execute only to Supabase's privileged service_role when present
+-- (safe portable no-op in minimal Postgres/PGlite environments without service_role).
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.backfill_core_attributes_from_legacy(uuid) to service_role;
+  end if;
+end;
+$$;
+
 -- Forward-recovery / rollback strategy:
 --   Because 0013 is 100% additive and leaves public.stats + public.xp_events untouched:
---   1. If backfill logic needs correction, run a forward corrective migration that clears
---      only `source_kind = 'legacy_seed'` rows in core_attribute_xp_events, re-runs
---      backfill_core_attributes_from_legacy(user_id), and reconciles core_attributes.
---   2. Never delete historical public.xp_events or public.stats rows.
+--   1. If backfill logic needs correction, run a forward corrective migration (as DB owner
+--      or service_role inside a single transaction) that deletes ONLY derived backfill rows
+--      where `source_kind in ('legacy_seed', 'reversal') and event_key like 'legacy:%'` in
+--      public.core_attribute_xp_events, re-runs public.backfill_core_attributes_from_legacy(user_id),
+--      reconciles public.core_attributes aggregates (clamped >= 0), and rebuilds
+--      public.daily_attribute_snapshots deterministically from the ledger.
+--   2. Never delete or rewrite historical public.xp_events or public.stats rows.
 --   3. Never count the same event_key twice — unique (user_id, event_key, attribute_key)
---      prevents double-counting across replays.
+--      prevents duplicate entries across replays.
+--   4. Unverifiable legacy adjustment rows (missing source_id, positive adjustment, or no
+--      matching positive source event) are skipped rather than misclassified and reported
+--      via `skippedUnverifiedAdjustments` in the backfill JSON receipt.
 

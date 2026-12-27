@@ -5,7 +5,7 @@
 > **Production Project (DO NOT TOUCH):** `<PRODUCTION_PROJECT_REF>`  
 > **SQL File:** [`supabase/migrations/0013_core_attributes_ledger.sql`](../../supabase/migrations/0013_core_attributes_ledger.sql)  
 > **Tests:** [`tests/evolvr-redesign/phase5c.test.mjs`](../../tests/evolvr-redesign/phase5c.test.mjs) (part of `43/43` local suite)
-> **Updated Audit:** See [`docs/release/DATABASE_MIGRATION_READINESS.md`](../release/DATABASE_MIGRATION_READINESS.md) for the final pre-PR audit findings (including study-reversal provenance and `service_role` execute grant review items).
+> **Updated Audit:** See [`docs/release/DATABASE_MIGRATION_READINESS.md`](../release/DATABASE_MIGRATION_READINESS.md) for the complete pre-PR readiness matrix and rollout gating.
 
 ---
 
@@ -20,7 +20,11 @@
 3. **Cumulative snapshot backfill missing (FIXED):**  
    Added deterministic `daily_attribute_snapshots` reconstruction inside `backfill_core_attributes_from_legacy()` so 30-day radar overlays work accurately from Day 1.
 4. **Integer division precision (FIXED):**  
-   Replaced `floor(amount * 0.8)` with exact integer division `(v_abs_amount * 80) / 100` to eliminate floating-point drift on large values.
+   Replaced `floor(amount * 0.8)` with exact integer division `(v_abs_amount * 80) / 100` to eliminate floating-point drift on large values (hardened to `bigint` in pre-PR review).
+5. **Study reversal provenance & unverifiable adjustment safety (FIXED in pre-PR review):**  
+   `archive_recent_study_session()` (`0012`) writes `source_type = 'adjustment', source_id = p_session_id`. Backfill now checks for a matching positive `xp_events` row (`user_id`, `source_id`, `stat_type`) before reversing: verified study reversals reverse using exact `bigint` signed `80% INT / 20% DIS` Hamilton split; verified workout/task reversals reverse their exact original attribute; unverifiable adjustments (missing `source_id`, positive adjustment, or no matching positive source event) are skipped and counted in `skippedUnverifiedAdjustments`.
+6. **Zero-value CHECK constraint & `service_role` execute grant (FIXED in pre-PR review):**  
+   Added `check (xp_amount <> 0)` on `core_attribute_xp_events.xp_amount`, `bigint` arithmetic for Hamilton split and aggregate sums, and a portable `if exists (select 1 from pg_roles where rolname = 'service_role')` grant for `backfill_core_attributes_from_legacy(uuid)` while keeping `PUBLIC`, `anon`, and `authenticated` revoked.
 
 ---
 
@@ -49,15 +53,15 @@
 | Direct client DML blocked | **PASS (PGlite)** | `update public.core_attributes ...` fails with `permission denied` |
 | Cross-user isolation | **PASS (PGlite)** | User B sees `0` rows of User A across all 3 new tables |
 | Pinned `search_path` on all functions | **PASS** | `set search_path = public, pg_temp` on all 4 functions |
-| Least-privilege grants | **PASS** | `backfill_core_attributes_from_legacy` revoked from `public, anon, authenticated` |
+| Least-privilege grants | **PASS (PGlite)** | `backfill_core_attributes_from_legacy` revoked from `public, anon, authenticated`; explicitly granted to `service_role` when present |
 | Idempotent replay protection | **PASS (PGlite)** | `unique (user_id, event_key, attribute_key)`; 2nd run inserts `0` rows |
-| Negative adjustment reversal | **PASS (PGlite)** | `+120` workout + `-40` adjustment = `80 STR` (`source_kind = 'reversal'`) |
-| Zero XP handling | **PASS (PGlite)** | `amount = 0` skipped (`0` ledger rows) |
+| Negative adjustment reversal | **PASS (PGlite)** | Verifiable workout (`+120` / `-40` = `80 STR`), full study (`+50` / `-50` = `0 INT, 0 DIS`), odd partial study (`+45` / `-22` / `-23` = `0 INT, 0 DIS`), and unverifiable adjustments skipped (`skippedUnverifiedAdjustments = 4`) |
+| Zero XP handling | **PASS (PGlite)** | `amount = 0` skipped in backfill AND rejected by `CHECK (xp_amount <> 0)` |
 | Odd integer Hamilton split parity (`1..50`) | **PASS (PGlite)** | Exact SQL ↔ TS match across all 50 values; `INT + DIS === amount` |
 | Dual-curve SQL ↔ TS parity | **PASS (after pre-PR fix)** | Initially `src/lib/core-attributes.ts` still used the linear stub (`100 + 25d`), returning `325` at Lv 10 while SQL returned `537`. Fixed on `redesign/pixel-rpg-v2-final` and parity-tested at levels `1, 5, 10, 25, 50, 51`. |
 | Failed transaction rollback | **PASS (PGlite)** | Explicit `begin; insert ...; rollback;` leaves `0` rows |
 | Double-apply safety | **PASS (PGlite)** | Applying `0013` twice succeeds cleanly |
-| `daily_attribute_snapshots` reconciliation | **PASS (PGlite)** | Latest row matches final `core_attributes` (`80/0/0/40/40`) |
+| `daily_attribute_snapshots` reconciliation | **PASS (PGlite)** | Latest row matches final `core_attributes` (`80/0/0/40/30`) |
 | Depends on `0011` and `0012` | **PASS** | Requires `public.user_local_date` from `0012` |
 
 ---
