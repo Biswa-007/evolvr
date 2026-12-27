@@ -1,0 +1,20 @@
+{
+  "style": "EVOLVR crisp pixel icons",
+  "rendering": "SVG, transparent background, 24x24 viewBox, crispEdges",
+  "icons": [
+    "strength",
+    "endurance",
+    "dexterity",
+    "intellect",
+    "discipline",
+    "quest-scroll",
+    "football",
+    "cycling",
+    "focus",
+    "xp-star",
+    "treasure-chest",
+    "trophy",
+    "heart",
+    "shield"
+  ]
+}

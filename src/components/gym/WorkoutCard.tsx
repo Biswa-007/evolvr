@@ -1,7 +1,8 @@
 "use client";
 
 import { Workout } from "@/lib/types";
-import { Clock, Dumbbell } from "lucide-react";
+import { Clock } from "lucide-react";
+import { PixelIcon } from "@/components/ui/PixelIcon";
 
 function formatSet(set: Workout["exercises"][number]["sets"][number]) {
   const weightLabel = set.weightType === "bodyweight" ? "Bodyweight" : `${set.weight}kg`;
@@ -10,28 +11,37 @@ function formatSet(set: Workout["exercises"][number]["sets"][number]) {
 
 export function WorkoutCard({ workout }: { workout: Workout }) {
   return (
-    <div className="bg-card border border-border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="font-display font-bold text-text-hi">{workout.name}</h3>
-        <span className="flex items-center gap-1 text-xs text-text-mid">
-          <Clock size={13} />
+    <div className="rpg-panel p-4 flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[var(--rpg-inset)] border border-[var(--rpg-border-muted)] flex items-center justify-center shrink-0">
+            <PixelIcon name="strength" size={18} />
+          </div>
+          <h3 className="rpg-title font-bold text-rpg-text truncate">{workout.name}</h3>
+        </div>
+        <span className="inline-flex items-center gap-1 text-xs text-rpg-muted bg-[var(--rpg-inset)] border border-[var(--rpg-border-muted)] rounded px-2 py-0.5 font-mono-tabular shrink-0">
+          <Clock size={12} />
           {workout.durationMinutes}m
         </span>
       </div>
+
       <div className="flex flex-col gap-2">
         {workout.exercises.map((ex) => (
-          <div key={ex.name} className="flex items-start gap-2.5">
-            <Dumbbell size={14} className="text-text-low mt-0.5 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-sm text-text-hi">{ex.name}</p>
-              <p className="font-mono-tabular text-xs text-text-mid">
-                {ex.sets.map(formatSet).join("  ·  ")}
-              </p>
-            </div>
+          <div
+            key={ex.name}
+            className="rounded-lg bg-[var(--rpg-inset)] border border-[var(--rpg-border-muted)] px-3 py-2"
+          >
+            <p className="text-sm font-medium text-rpg-text">{ex.name}</p>
+            <p className="font-mono-tabular text-xs text-rpg-muted mt-0.5">
+              {ex.sets.map(formatSet).join("  ·  ")}
+            </p>
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-text-low mt-3">{new Date(workout.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p>
+
+      <p className="font-mono-tabular text-[11px] text-rpg-dim">
+        {new Date(workout.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+      </p>
     </div>
   );
 }

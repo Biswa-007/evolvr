@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useEvolvrStore } from "@/lib/store";
 import { Swords } from "lucide-react";
+import { recordDailyPresence } from "@/lib/supabase/presence";
 
 export function StoreHydrator({ children }: { children: React.ReactNode }) {
   const isHydrated = useEvolvrStore((s) => s.isHydrated);
@@ -20,6 +21,15 @@ export function StoreHydrator({ children }: { children: React.ReactNode }) {
       hydrate();
     }
   }, [isHydrated, isLoading, hydrationError, hydrate]);
+
+  // Record daily presence exactly once after the store finishes hydrating.
+  // Fire-and-forget: errors are swallowed inside recordDailyPresence().
+  // No XP is awarded; this only marks that the user opened the app today.
+  useEffect(() => {
+    if (isHydrated) {
+      recordDailyPresence();
+    }
+  }, [isHydrated]);
 
   // If not signed in, middleware should have already redirected to /login.
   // This is a fallback in case middleware's Supabase call failed silently —

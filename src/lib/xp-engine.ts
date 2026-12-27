@@ -51,11 +51,11 @@ export const STAT_LABELS: Record<StatType, string> = {
 };
 
 export const STAT_COLORS: Record<StatType, string> = {
-  strength: "var(--danger)",
-  discipline: "var(--primary)",
-  endurance: "var(--success)",
-  physique: "var(--xp-gold)",
-  recovery: "var(--rank-ascended)",
+  strength: "var(--stat-strength)",
+  discipline: "var(--stat-discipline)",
+  endurance: "var(--stat-endurance)",
+  physique: "var(--stat-physique)",
+  recovery: "var(--stat-recovery)",
 };
 
 export const XP_REWARDS = {

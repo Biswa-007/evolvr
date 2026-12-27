@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { addDaysToDateKey, formatLocalDateKey, todayLocalDateKey } from "@/lib/date-keys";
 import {
   Achievement,
   DailyXpRecord,
@@ -13,6 +14,22 @@ import {
 } from "@/lib/types";
 
 const STAT_TYPES: StatType[] = ["strength", "discipline", "endurance", "physique", "recovery"];
+
+export function getBrowserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+export async function syncUserTimezone(timezone?: string): Promise<string> {
+  const supabase = createClient();
+  const tz = timezone?.trim() || getBrowserTimezone();
+  const { data, error } = await supabase.rpc("sync_user_timezone", { p_timezone: tz });
+  if (error) throw error;
+  return (data as string) || "UTC";
+}
 
 export async function fetchProfile() {
   const supabase = createClient();
@@ -51,11 +68,11 @@ export async function fetchStreaks(userId: string): Promise<{ currentStreak: num
 
 export async function fetchTasks(): Promise<Task[]> {
   const supabase = createClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocalDateKey();
 
   const { data: tasks, error } = await supabase
     .from("tasks")
-    .select("id, title, type, difficulty, xp_reward, stat_type")
+    .select("id, title, type, difficulty, xp_reward, stat_type, created_at, completed_at")
     .eq("is_active", true)
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -68,7 +85,7 @@ export async function fetchTasks(): Promise<Task[]> {
   if (logsError) throw logsError;
   const completedTodayIds = new Set((logs ?? []).map((l) => l.task_id));
 
-  // streak/success-rate per task — small per-user task counts make this fine as parallel RPC calls.
+  // streak/success-rate per habit — small per-user task counts make this fine as parallel RPC calls.
   const streakResults = await Promise.all(
     tasks
       .filter((t) => t.type === "habit")
@@ -82,24 +99,32 @@ export async function fetchTasks(): Promise<Task[]> {
   );
   const streakById = new Map(streakResults.map((s) => [s.id, s]));
 
-  return tasks.map((t) => ({
-    id: t.id,
-    title: t.title,
-    type: t.type,
-    difficulty: t.difficulty,
-    xpReward: t.xp_reward,
-    statType: t.stat_type,
-    completedToday: completedTodayIds.has(t.id),
-    streak: streakById.get(t.id)?.streak,
-    successRate: streakById.get(t.id)?.rate,
-  }));
+  return tasks.map((t) => {
+    const completedAt = (t.completed_at as string | null) ?? null;
+    const completedAtToday = completedAt
+      ? formatLocalDateKey(new Date(completedAt)) === today
+      : false;
+
+    return {
+      id: t.id,
+      title: t.title,
+      type: t.type,
+      difficulty: t.difficulty,
+      xpReward: t.xp_reward,
+      statType: t.stat_type,
+      createdAt: (t.created_at as string | null) ?? undefined,
+      completedAt,
+      completedToday:
+        completedTodayIds.has(t.id) || (t.type === "quest" && completedAtToday),
+      streak: streakById.get(t.id)?.streak,
+      successRate: streakById.get(t.id)?.rate,
+    };
+  });
 }
 
 /**
- * xp_reward is computed here from XP_REWARDS (xp-engine.ts), never accepted
- * as a raw input — the database also enforces this match via a CHECK
- * constraint (0010_task_xp_integrity.sql) as defense in depth, so even a
- * direct API call bypassing this function can't insert an inflated reward.
+ * Task creation is routed through create_task() so xp_reward is derived
+ * authoritatively on the server while direct client DML remains blocked.
  */
 export async function createTask(input: {
   title: string;
@@ -108,26 +133,18 @@ export async function createTask(input: {
   statType: StatType;
 }): Promise<void> {
   const supabase = createClient();
-  const { data: userData } = await supabase.auth.getUser();
-  const userId = userData.user?.id;
-  if (!userId) throw new Error("Not signed in");
-
-  const xpReward = { small: 10, medium: 30, hard: 75, major: 150 }[input.difficulty];
-
-  const { error } = await supabase.from("tasks").insert({
-    user_id: userId,
-    title: input.title.trim(),
-    type: input.type,
-    difficulty: input.difficulty,
-    xp_reward: xpReward,
-    stat_type: input.statType,
+  const { error } = await supabase.rpc("create_task", {
+    p_title: input.title.trim(),
+    p_type: input.type,
+    p_difficulty: input.difficulty,
+    p_stat_type: input.statType,
   });
   if (error) throw error;
 }
 
 export async function deactivateTask(taskId: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase.from("tasks").update({ is_active: false }).eq("id", taskId);
+  const { error } = await supabase.rpc("deactivate_task", { p_task_id: taskId });
   if (error) throw error;
 }
 
@@ -247,11 +264,192 @@ export async function fetchAchievements(userId: string): Promise<Achievement[]> 
   }));
 }
 
-/** Last 7 full days (not including today) of total XP, bucketed by date — feeds the slacking-warning banner. */
+export interface RecentActivityItem {
+  id: string;
+  title: string;
+  category: "Quest" | "Habit" | "Workout" | "Study";
+  statType: StatType;
+  xpEarned: number;
+  createdAt: string;
+}
+
+/**
+ * Fetches the latest meaningful XP-earning activities from the append-only
+ * `xp_events` ledger and enriches each row with its real source title.
+ * Never fabricates entries or modifies any database state.
+ */
+export async function fetchRecentActivity(limit = 5): Promise<RecentActivityItem[]> {
+  const supabase = createClient();
+  const { data: events, error } = await supabase
+    .from("xp_events")
+    .select("id, stat_type, amount, source_type, source_id, created_at")
+    .in("source_type", ["task", "workout", "study"])
+    .gt("amount", 0)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  if (!events || events.length === 0) return [];
+
+  const taskIds = Array.from(
+    new Set(
+      events
+        .filter((e) => e.source_type === "task" && e.source_id)
+        .map((e) => e.source_id as string)
+    )
+  );
+  const workoutIds = Array.from(
+    new Set(
+      events
+        .filter((e) => e.source_type === "workout" && e.source_id)
+        .map((e) => e.source_id as string)
+    )
+  );
+  const studyIds = Array.from(
+    new Set(
+      events
+        .filter((e) => e.source_type === "study" && e.source_id)
+        .map((e) => e.source_id as string)
+    )
+  );
+
+  const [tasksRes, workoutsRes, studyRes] = await Promise.all([
+    taskIds.length > 0
+      ? supabase.from("tasks").select("id, title, type").in("id", taskIds)
+      : Promise.resolve({ data: [] as { id: string; title: string; type: string }[], error: null }),
+    workoutIds.length > 0
+      ? supabase.from("workouts").select("id, name").in("id", workoutIds)
+      : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
+    studyIds.length > 0
+      ? supabase.from("study_sessions").select("id, subject").in("id", studyIds)
+      : Promise.resolve({ data: [] as { id: string; subject: string }[], error: null }),
+  ]);
+
+  const taskMap = new Map(
+    (tasksRes.data ?? []).map((t) => [t.id as string, { title: t.title as string, type: t.type as string }])
+  );
+  const workoutMap = new Map(
+    (workoutsRes.data ?? []).map((w) => [w.id as string, w.name as string])
+  );
+  const studyMap = new Map(
+    (studyRes.data ?? []).map((s) => [s.id as string, s.subject as string])
+  );
+
+  return events.map((e) => {
+    const sourceId = e.source_id as string | null;
+    if (e.source_type === "workout") {
+      return {
+        id: e.id as string,
+        title: (sourceId && workoutMap.get(sourceId)) || "Workout session",
+        category: "Workout" as const,
+        statType: (e.stat_type as StatType) || "strength",
+        xpEarned: Number(e.amount ?? 0),
+        createdAt: e.created_at as string,
+      };
+    }
+    if (e.source_type === "study") {
+      return {
+        id: e.id as string,
+        title: (sourceId && studyMap.get(sourceId)) || "Study session",
+        category: "Study" as const,
+        statType: (e.stat_type as StatType) || "discipline",
+        xpEarned: Number(e.amount ?? 0),
+        createdAt: e.created_at as string,
+      };
+    }
+    const taskInfo = sourceId ? taskMap.get(sourceId) : undefined;
+    return {
+      id: e.id as string,
+      title: taskInfo?.title || "Completed quest",
+      category: taskInfo?.type === "habit" ? ("Habit" as const) : ("Quest" as const),
+      statType: (e.stat_type as StatType) || "discipline",
+      xpEarned: Number(e.amount ?? 0),
+      createdAt: e.created_at as string,
+    };
+  });
+}
+
+/**
+ * Fetches the authenticated user's full append-only XP ledger enriched with real
+ * activity titles so the canonical five-attribute Build Sigil & detail panel
+ * display accurate provenance-verified totals, 30-day deltas, and contributing actions.
+ */
+export async function fetchEnrichedXpEvents(): Promise<
+  {
+    id: string;
+    statType: string;
+    amount: number;
+    sourceType: "task" | "workout" | "study" | "adjustment";
+    sourceTitle: string;
+    createdAt: string;
+  }[]
+> {
+  const supabase = createClient();
+  const { data: events, error } = await supabase
+    .from("xp_events")
+    .select("id, stat_type, amount, source_type, source_id, created_at")
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (error) throw error;
+  if (!events || events.length === 0) return [];
+
+  const taskIds = Array.from(
+    new Set(events.filter((e) => e.source_type === "task" && e.source_id).map((e) => e.source_id as string))
+  );
+  const workoutIds = Array.from(
+    new Set(events.filter((e) => e.source_type === "workout" && e.source_id).map((e) => e.source_id as string))
+  );
+  const studyIds = Array.from(
+    new Set(events.filter((e) => e.source_type === "study" && e.source_id).map((e) => e.source_id as string))
+  );
+
+  const [tasksRes, workoutsRes, studyRes] = await Promise.all([
+    taskIds.length > 0
+      ? supabase.from("tasks").select("id, title").in("id", taskIds)
+      : Promise.resolve({ data: [] as { id: string; title: string }[], error: null }),
+    workoutIds.length > 0
+      ? supabase.from("workouts").select("id, name").in("id", workoutIds)
+      : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
+    studyIds.length > 0
+      ? supabase.from("study_sessions").select("id, subject").in("id", studyIds)
+      : Promise.resolve({ data: [] as { id: string; subject: string }[], error: null }),
+  ]);
+
+  const taskMap = new Map((tasksRes.data ?? []).map((t) => [t.id as string, t.title as string]));
+  const workoutMap = new Map((workoutsRes.data ?? []).map((w) => [w.id as string, w.name as string]));
+  const studyMap = new Map((studyRes.data ?? []).map((s) => [s.id as string, s.subject as string]));
+
+  return events.map((e) => {
+    const sourceId = e.source_id as string | null;
+    const sourceType = (e.source_type as "task" | "workout" | "study" | "adjustment") || "adjustment";
+    let sourceTitle = "Recorded activity";
+    if (sourceType === "workout") {
+      sourceTitle = (sourceId && workoutMap.get(sourceId)) || "Workout session";
+    } else if (sourceType === "study") {
+      sourceTitle = (sourceId && studyMap.get(sourceId)) || "Study session";
+    } else if (sourceType === "task") {
+      sourceTitle = (sourceId && taskMap.get(sourceId)) || "Completed quest";
+    } else {
+      sourceTitle = "XP adjustment";
+    }
+
+    return {
+      id: e.id as string,
+      statType: e.stat_type as string,
+      amount: Number(e.amount ?? 0),
+      sourceType,
+      sourceTitle,
+      createdAt: e.created_at as string,
+    };
+  });
+}
+
+/** Last 7 full days (not including today) of total XP, bucketed by local calendar date — feeds the slacking-warning banner. */
 export async function fetchDailyXpHistory(): Promise<DailyXpRecord[]> {
   const supabase = createClient();
   const since = new Date();
-  since.setDate(since.getDate() - 7);
+  since.setDate(since.getDate() - 8);
 
   const { data, error } = await supabase
     .from("xp_events")
@@ -259,30 +457,27 @@ export async function fetchDailyXpHistory(): Promise<DailyXpRecord[]> {
     .gte("created_at", since.toISOString());
   if (error) throw error;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayLocalDateKey();
   const buckets = new Map<string, number>();
   for (const row of data ?? []) {
-    const day = row.created_at.slice(0, 10);
+    const day = formatLocalDateKey(new Date(row.created_at));
     if (day === todayStr) continue; // today is still in progress, doesn't count as a slack day yet
     buckets.set(day, (buckets.get(day) ?? 0) + row.amount);
   }
 
   const out: DailyXpRecord[] = [];
   for (let i = 7; i >= 1; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    const key = addDaysToDateKey(todayStr, -i);
     out.push({ date: key, xp: buckets.get(key) ?? 0 });
   }
   return out;
 }
 
-/** Last 28 days of study minutes, bucketed by date — feeds the Study > Focus heatmap. */
+/** Last 28 days of study minutes, bucketed by local calendar date — feeds the Study > Focus heatmap. */
 export async function fetchFocusHeatmap(): Promise<{ date: string; minutes: number }[]> {
   const supabase = createClient();
-  const since = new Date();
-  since.setDate(since.getDate() - 27);
-  const sinceStr = since.toISOString().slice(0, 10);
+  const todayStr = todayLocalDateKey();
+  const sinceStr = addDaysToDateKey(todayStr, -27);
 
   const { data, error } = await supabase
     .from("study_sessions")
@@ -297,9 +492,7 @@ export async function fetchFocusHeatmap(): Promise<{ date: string; minutes: numb
 
   const out: { date: string; minutes: number }[] = [];
   for (let i = 27; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    const key = addDaysToDateKey(todayStr, -i);
     out.push({ date: key, minutes: buckets.get(key) ?? 0 });
   }
   return out;
